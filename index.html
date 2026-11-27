@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Contribution Graphs</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ground: #f9fafb;
+    --surface: #ffffff;
+    --border: #e8e8e8;
+    --control: #d1d5db;
+    --active: #eeeeee;
+    --text: #111111;
+    --muted: #5f6368;
+    --grid: #e5e5e5;
+    --s1: #2a78d6;
+    --s2: #eb6834;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ground: #111111; --surface: #111111; --border: #2e2e2e; --control: #444444;
+      --active: #222222; --text: #ffffff; --muted: #b4b4b4; --grid: #2b2b2b;
+      --s1: #3987e5; --s2: #d95926;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #111111; --surface: #111111; --border: #2e2e2e; --control: #444444;
+    --active: #222222; --text: #ffffff; --muted: #b4b4b4; --grid: #2b2b2b;
+    --s1: #3987e5; --s2: #d95926;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 48px; }
+
+  .title-row { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; justify-content: space-between; }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+  .stamp { color: var(--muted); font-size: 12px; }
+  .finding { margin: 4px 0 24px; color: var(--muted); font-size: 15px; }
+  .finding b { color: var(--text); font-weight: 600; }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .panel-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 16px 20px 0; }
+
+  .people { display: flex; flex-wrap: wrap; }
+  .person { padding: 0 24px 0 0; margin-right: 24px; border-right: 1px solid var(--border); }
+  .person:last-child { border-right: 0; margin-right: 0; padding-right: 0; }
+  .person .name { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .person .name i { width: 12px; height: 2px; border-radius: 1px; display: inline-block; }
+  .person .value { font-size: 26px; font-weight: 500; line-height: 1.2; margin-top: 2px; }
+  .person .value small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+
+  .range { display: inline-flex; background: var(--active); border-radius: 6px; padding: 2px; }
+  .range button {
+    font: inherit; font-size: 13px; height: 28px; padding: 0 12px; border: 0; border-radius: 4px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .range button:hover { color: var(--text); }
+  .range button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .range button[aria-pressed="true"] { background: var(--surface); color: var(--text); }
+
+  .plot { position: relative; padding: 20px 20px 16px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tick { fill: var(--muted); font-size: 11px; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface); color: var(--text);
+    border: 1px solid var(--control); box-shadow: 0 4px 12px rgba(0,0,0,.12);
+    font-size: 13px; padding: 8px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; z-index: 2;
+  }
+  .tooltip .when { color: var(--muted); margin-bottom: 2px; }
+  .tooltip .row { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .tooltip .row span { display: inline-flex; align-items: center; gap: 6px; }
+  .tooltip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  table { border-collapse: collapse; margin-top: 8px; font-size: 13px; min-width: 320px; }
+  th { font-weight: 400; color: var(--muted); text-align: left; padding: 6px 24px 6px 0; }
+  td { padding: 6px 24px 6px 0; border-top: 1px solid var(--border); }
+  th.num, td.num { text-align: right; }
+  .error { color: var(--muted); padding: 48px 0; text-align: center; margin: 0; }
+
+  @media (max-width: 560px) {
+    main { padding: 24px 16px 40px; }
+    .panel-head { padding: 16px 16px 0; }
+    .plot { padding: 8px 12px 12px; }
+    .range { width: 100%; }
+    .range button { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="title-row">
+    <h1>Contributions</h1>
+    <span class="stamp" id="stamp">Loading…</span>
+  </div>
+  <p class="finding" id="finding">korvowastaken and SammyG02, day by day.</p>
+
+  <section class="panel" aria-label="Daily contributions">
+    <div class="panel-head">
+      <div class="people" id="people"></div>
+      <div class="range" role="group" aria-label="Time range">
+        <button data-days="30" aria-pressed="true">30 days</button>
+        <button data-days="90" aria-pressed="false">90 days</button>
+        <button data-days="365" aria-pressed="false">1 year</button>
+      </div>
+    </div>
+    <div class="plot">
+      <div id="chart"></div>
+      <div class="tooltip" id="tooltip" role="status"></div>
+    </div>
+  </section>
+
+  <details>
+    <summary>Show as table</summary>
+    <div id="table"></div>
+  </details>
+</main>
+
+<script>
+  const USERS = [
+    { name: "korvowastaken", color: "var(--s1)" },
+    { name: "SammyG02", color: "var(--s2)" },
+  ];
+  const REFRESH_MS = 5 * 60 * 1000;
+  let days = 30;
+  let data = null; // [{ date, counts: [a, b] }]
+
+  const $ = id => document.getElementById(id);
+  const fmtDate = (d, opts = { month: "short", day: "numeric" }) =>
+    new Date(d + "T00:00:00").toLocaleDateString([], opts);
+  const n = v => v.toLocaleString();
+
+  async function load() {
+    try {
+      const results = await Promise.all(USERS.map(u =>
+        fetch(`https://github-contributions-api.jogruber.de/v4/${u.name}?y=last`, { cache: "no-store" })
+          .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      ));
+      const today = new Date().toISOString().slice(0, 10);
+      const maps = results.map(r => new Map(r.contributions.map(c => [c.date, c.count])));
+      const dates = [...maps[0].keys()].filter(d => d <= today).sort();
+      data = dates.map(date => ({ date, counts: maps.map(m => m.get(date) || 0) }));
+      $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      render();
+    } catch (e) {
+      if (!data) $("chart").innerHTML = `<p class="error">Couldn't reach the contribution data. Trying again in 5 minutes.</p>`;
+    }
+  }
+
+  function render() {
+    const rows = data.slice(-days);
+    const totals = USERS.map((_, i) => rows.reduce((s, r) => s + r.counts[i], 0));
+    const wins = USERS.map((_, i) => rows.filter(r => r.counts[i] > r.counts[1 - i]).length);
+    const gap = Math.abs(totals[0] - totals[1]);
+    const lead = totals[0] === totals[1] ? -1 : (totals[0] > totals[1] ? 0 : 1);
+
+    $("finding").innerHTML = lead < 0
+      ? `Level over the last ${rows.length} days, ${n(totals[0])} each.`
+      : `<b>${USERS[lead].name}</b> is ahead by ${n(gap)} over the last ${rows.length} days, and had the busier day ${wins[lead]} times out of ${rows.length}.`;
+
+    $("people").innerHTML = USERS.map((u, i) => `
+      <div class="person">
+        <div class="name"><i style="background:${u.color}"></i>${u.name}</div>
+        <div class="value num">${n(totals[i])}<small>contributions</small></div>
+      </div>`).join("");
+
+    drawChart(rows);
+
+    $("table").innerHTML = `<table class="num"><thead><tr><th>Date</th>${USERS.map(u => `<th class="num">${u.name}</th>`).join("")}</tr></thead><tbody>` +
+      rows.slice().reverse().map(r => `<tr><td>${fmtDate(r.date)}</td>${r.counts.map(c => `<td class="num">${c}</td>`).join("")}</tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  // A round top tick strictly above the maximum, in 4 even integer steps
+  function scaleMax(v) {
+    const raw = Math.max(4, v) / 4;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    for (const m of [1, 2, 2.5, 5, 10]) {
+      const step = m * p;
+      if (Number.isInteger(step) && step * 4 > v) return step * 4;
+    }
+    return Math.ceil(v / 4 + 1) * 4;
+  }
+
+  function drawChart(rows) {
+    const W = Math.max(300, $("chart").clientWidth || 1000);
+    const H = W < 600 ? 220 : Math.round(Math.min(440, Math.max(300, W * 0.4)));
+    const m = { t: 8, r: 4, b: 24, l: 32 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const max = scaleMax(Math.max(...rows.flatMap(r => r.counts)));
+    const x = i => m.l + (rows.length === 1 ? iw / 2 : (i / (rows.length - 1)) * iw);
+    const y = v => m.t + ih - (v / max) * ih;
+    const baseY = y(0);
+
+    // X labels on one step from the first day; no forced closing label
+    const target = W < 600 ? 4 : 7;
+    const step = Math.max(1, Math.round((rows.length - 1) / target));
+    const long = rows.length > 120;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions for ${USERS.map(u => u.name).join(" and ")} over the last ${rows.length} days">`;
+    for (let k = 1; k <= 4; k++) {
+      const v = (max / 4) * k;
+      svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
+      svg += `<text class="tick num" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${baseY}" y2="${baseY}" stroke="var(--control)" stroke-width="1"/>`;
+    svg += `<text class="tick num" x="${m.l - 8}" y="${baseY + 4}" text-anchor="end">0</text>`;
+    for (let i = 0; i < rows.length; i += step) {
+      if (rows.length - 1 - i < step * 0.6 && i !== 0) continue;
+      const anchor = i === 0 ? "start" : "middle";
+      svg += `<text class="tick" x="${x(i)}" y="${H - 6}" text-anchor="${anchor}">${fmtDate(rows[i].date, long ? { month: "short" } : undefined)}</text>`;
+    }
+
+    USERS.forEach((u, s) => {
+      const d = rows.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(r.counts[s]).toFixed(1)}`).join("");
+      svg += `<path d="${d}" fill="none" stroke="${u.color}" stroke-width="${long ? 1.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+
+    svg += `<line id="xhair" x1="0" x2="0" y1="${m.t}" y2="${baseY}" stroke="var(--control)" stroke-width="1" opacity="0"/>`;
+    USERS.forEach((u, s) => {
+      svg += `<circle class="dot" data-s="${s}" r="4" fill="${u.color}" stroke="var(--surface)" stroke-width="2" opacity="0"/>`;
+    });
+    svg += `<rect id="hit" x="${m.l}" y="0" width="${iw}" height="${H}" fill="transparent"/>`;
+    svg += `</svg>`;
+    $("chart").innerHTML = svg;
+
+    const svgEl = $("chart").querySelector("svg");
+    const tip = $("tooltip"), xhair = $("xhair"), dots = svgEl.querySelectorAll(".dot");
+    const plot = $("chart").parentElement;
+
+    function show(evt) {
+      const pt = svgEl.createSVGPoint();
+      pt.x = evt.clientX; pt.y = evt.clientY;
+      const loc = pt.matrixTransform(svgEl.getScreenCTM().inverse());
+      const i = Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
+      const r = rows[i], cx = x(i);
+      xhair.setAttribute("x1", cx); xhair.setAttribute("x2", cx); xhair.setAttribute("opacity", 1);
+      dots.forEach(d => { d.setAttribute("cx", cx); d.setAttribute("cy", y(r.counts[+d.dataset.s])); d.setAttribute("opacity", 1); });
+      tip.innerHTML = `<div class="when">${fmtDate(r.date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
+        USERS.map((u, s) => `<div class="row"><span><i style="background:${u.color}"></i>${u.name}</span><b class="num">${r.counts[s]}</b></div>`).join("");
+      const pBox = plot.getBoundingClientRect(), sBox = svgEl.getBoundingClientRect();
+      const px = sBox.left - pBox.left + (cx / W) * sBox.width;
+      tip.style.opacity = 1;
+      const tw = tip.offsetWidth;
+      let left = px + 12;
+      if (left + tw > pBox.width - 8) left = px - tw - 12;
+      tip.style.left = Math.max(8, left) + "px";
+      tip.style.top = "8px";
+    }
+    function hide() {
+      tip.style.opacity = 0; xhair.setAttribute("opacity", 0); dots.forEach(d => d.setAttribute("opacity", 0));
+    }
+    const hit = $("hit");
+    hit.addEventListener("pointermove", show);
+    hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointerleave", hide);
+  }
+
+  document.querySelectorAll(".range button").forEach(b => b.addEventListener("click", () => {
+    days = +b.dataset.days;
+    document.querySelectorAll(".range button").forEach(o => o.setAttribute("aria-pressed", o === b));
+    if (data) render();
+  }));
+
+  let resizeTimer;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => data && render(), 150); });
+
+  load();
+  setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
