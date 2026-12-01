@@ -14,7 +14,8 @@ export const USERS = readPlayers().map((name, i) => ({ name, i }));
 export const state = {
   players: USERS, // the ones whose data loaded
   missing: [],    // the ones whose data didn't
-  days: 365,
+  kind: "week",   // the range on show: "week", "month" or "year"
+  offset: 0,      // how many weeks or months back from the current one
   data: null,     // [{ date, counts: [one per player] }]
   focusName: null,
 };

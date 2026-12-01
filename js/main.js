@@ -5,6 +5,7 @@ import { state, focused, setFocus } from "./state.js";
 import { load } from "./data.js";
 import { drawScores } from "./scores.js";
 import { series, drawChart } from "./chart.js";
+import { periodOf, rowsIn, canGoBack } from "./periods.js";
 import { drawBubbles } from "./weekdays.js";
 import { $, list } from "./util.js";
 
@@ -17,13 +18,18 @@ function header() {
 }
 
 function render() {
-  const rows = state.data.slice(-state.days);
-  const vals = series(rows);
-  $("lead").textContent = `Contributions in the last ${rows.length} days` +
-    (rows.length > 120 ? ", the chart drawn as a 7-day average." : ".") +
+  const p = periodOf(state.kind, state.offset), rows = rowsIn(p);
+  $("period").textContent = p.name;
+  $("prev").disabled = !canGoBack(p);
+  $("next").disabled = p.offset === 0;
+  $("prev").setAttribute("aria-label", `Earlier ${p.kind}`);
+  $("next").setAttribute("aria-label", `Later ${p.kind}`);
+  $("lead").textContent = `Contributions ${p.phrase}` +
+    (p.kind === "year" ? ", the chart drawn as a 7-day average." : ".") +
     (state.missing.length ? ` Couldn't load ${list(state.missing)}.` : "");
+  $("weekdays-title").textContent = p.kind === "week" ? "Contributions by day of the week" : "Average contributions by day of the week";
   drawScores(rows);
-  drawChart(rows, vals);
+  drawChart(rows, series(rows), p);
   drawBubbles(rows);
 }
 
@@ -49,11 +55,15 @@ $("scores").addEventListener("click", e => {
   $("scores").querySelector(`[data-name="${state.focusName}"]`)?.focus();
 });
 
-document.querySelectorAll(".controls button").forEach(b => b.addEventListener("click", () => {
-  state.days = +b.dataset.days;
-  document.querySelectorAll(".controls button").forEach(o => o.setAttribute("aria-pressed", o === b));
+// Week, Month or Year starts at the current one; the arrows step back and forward from there
+document.querySelectorAll(".kinds button").forEach(b => b.addEventListener("click", () => {
+  state.kind = b.dataset.kind;
+  state.offset = 0;
+  document.querySelectorAll(".kinds button").forEach(o => o.setAttribute("aria-pressed", o === b));
   if (state.data) render();
 }));
+$("prev").addEventListener("click", () => { state.offset++; render(); });
+$("next").addEventListener("click", () => { state.offset = Math.max(0, state.offset - 1); render(); });
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.data && render(), 150); });
 
 header();

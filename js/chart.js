@@ -6,12 +6,12 @@ import { $, dt, fmt } from "./util.js";
 export function series(rows) {
   const { players, data } = state;
   const win = rows.length > 120 ? 7 : 1;
+  const first = data.indexOf(rows[0]); // the average at the start of the range reaches back into earlier days
   return rows.map((r, i) => {
-    const span = data.length - rows.length;
     return players.map((_, s) => {
       let sum = 0, k = 0;
       for (let j = i - win + 1; j <= i; j++) {
-        const row = j >= 0 ? rows[j] : data[span + j];
+        const row = j >= 0 ? rows[j] : data[first + j];
         if (row) { sum += row.counts[s]; k++; }
       }
       return sum / Math.max(1, k);
@@ -19,14 +19,22 @@ export function series(rows) {
   });
 }
 
-export function drawChart(rows, vals) {
+// The x axis spans the whole period, so a week or month in progress ends partway across.
+// Within it, rows[i] sits at position off + i, where off is how many days of the period come before the first row.
+export function drawChart(rows, vals, p) {
   const { players } = state;
+  if (!rows.length) {
+    $("chart").innerHTML = `<p class="error">No contributions to show for this ${p.kind} yet.</p>`;
+    return;
+  }
   const W = Math.max(320, $("chart").clientWidth || 980);
   const small = W < 600;
   const fs = small ? 10 : 11;
   const m = { t: small ? 84 : 96, r: 8, b: 36, l: 8 };
   const iw = W - m.l - m.r, ih = (small ? 300 : 420) - m.t - m.b;
-  const x = i => m.l + (i / Math.max(1, rows.length - 1)) * iw;
+  const len = p.dates.length, off = Math.max(0, p.dates.indexOf(rows[0].date));
+  const xAt = k => m.l + (k / Math.max(1, len - 1)) * iw;
+  const x = i => xAt(i + off);
 
   // Annotations are laid out first: if they need more than one row, the plot moves down to make room
   const labels = placeLabels(rows, vals, x, W, fs);
@@ -40,7 +48,7 @@ export function drawChart(rows, vals) {
 
   const f = focused(), fi = players.indexOf(f), fc = colorOf(f);
   const others = players.length === 2 ? `${players[1 - fi].name} as a line` : players.length > 2 ? "everyone else as lines" : "";
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions, ${f.name} as a hatched area${others ? " and " + others : ""}, last ${rows.length} days">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions ${p.phrase}, ${f.name} as a hatched area${others ? " and " + others : ""}">`;
   svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <line x1="0" y1="0" x2="0" y2="9" stroke="${fc}" stroke-opacity="0.35" stroke-width="1"/></pattern></defs>`;
 
@@ -59,17 +67,22 @@ export function drawChart(rows, vals) {
   players.forEach((u, s) => { if (s !== fi && colorOf(u) !== GRAY) svg += lineAt(s); });
   svg += `<path d="${lineF}" fill="none" stroke="${fc}" stroke-width="2.5" stroke-linejoin="round"/>`;
 
-  // X labels: months for a year, dates otherwise
-  if (rows.length > 120) {
-    rows.forEach((r, i) => {
-      if (dt(r.date).getDate() === 1 && (!small || dt(r.date).getMonth() % 2 === 0))
-        svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="${fs}">${fmt(r.date, { month: "short" })}</text>`;
+  // A single day has no line to draw yet, so each player gets a dot
+  if (rows.length === 1)
+    players.forEach((u, s) => svg += `<circle cx="${x(0)}" cy="${y(vals[0][s])}" r="4" fill="${colorOf(u)}"/>`);
+
+  // X labels: months for a year, every day for a week, a spread of dates for a month
+  const label = (k, text) => svg += `<text x="${xAt(k)}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === len - 1 ? "end" : "middle"}" font-size="${fs}">${text}</text>`;
+  if (p.kind === "year") {
+    p.dates.forEach((d, k) => {
+      if (dt(d).getDate() === 1 && (!small || dt(d).getMonth() % 2 === 0)) label(k, fmt(d, { month: "short" }));
     });
+  } else if (p.kind === "week") {
+    p.dates.forEach((d, k) => label(k, fmt(d, { weekday: "short" }) + (small ? "" : " " + dt(d).getDate())));
   } else {
-    const step = Math.max(1, Math.round((rows.length - 1) / (small ? 4 : 7)));
-    for (let i = 0; i < rows.length; i += step)
-      if (i === 0 || rows.length - 1 - i >= step * 0.6)
-        svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${i ? "middle" : "start"}" font-size="${fs}">${fmt(rows[i].date)}</text>`;
+    const step = Math.max(1, Math.round((len - 1) / (small ? 4 : 7)));
+    for (let k = 0; k < len; k += step)
+      if (k === 0 || len - 1 - k >= step * 0.6) label(k, fmt(p.dates[k]));
   }
 
   // Annotations: labels in rows above the plot, joined to their point by dotted leaders.
@@ -94,7 +107,7 @@ export function drawChart(rows, vals) {
   const show = e => {
     const p = el.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
     const loc = p.matrixTransform(el.getScreenCTM().inverse());
-    const i = Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
+    const i = Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (len - 1)) - off));
     const cx = x(i); xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
     tip.innerHTML = `<div>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
       players.map((u, s) => `<div class="row"${u === f ? ' style="font-weight:500"' : ""}><i style="background:${colorOf(u)}"></i>${u.name}: ${rows[i].counts[s]}</div>`).join("");
