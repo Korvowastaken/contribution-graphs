@@ -25,17 +25,35 @@
   h1, h2 { font-weight: 400; font-size: 15px; letter-spacing: 0.14em; margin: 0; line-height: 1.45; max-width: 26em; }
   h2 { margin-top: 72px; }
 
-  .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; align-items: flex-start; }
-  .legend { display: grid; gap: 6px; font-size: 12px; }
-  .legend span, .legend button { display: flex; align-items: center; gap: 10px; }
-  .legend i { width: 12px; height: 12px; display: inline-block; }
-  .legend button {
-    font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--faint); text-align: left;
-    background: none; border: 0; padding: 0 0 2px; cursor: pointer; border-bottom: 2px solid transparent;
+  /* Scoreboard: a card per player, in ranked order. A card is a button: it highlights that player.
+     The colored rule on top says whose card it is; the highlighted card wears the same hatching as their area on the chart. */
+  .scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px; margin-top: 24px; }
+  .card {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--ink);
+    background: none; border: 0; border-top: 3px solid var(--c); padding: 12px 12px 14px;
   }
-  .legend button:hover { color: var(--ink); }
-  .legend button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-  .legend button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .card:hover { background: color-mix(in srgb, var(--c) 6%, transparent); }
+  .card[aria-pressed="true"] {
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 20%, transparent) 0 1px, transparent 1px 9px),
+      color-mix(in srgb, var(--c) 8%, transparent);
+  }
+  .card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .card > span { display: block; }
+  .card .who { display: flex; gap: 10px; font-size: 12px; }
+  .card .rank { color: var(--faint); }
+  .card .name { word-break: break-all; }
+  .card .total { font-size: 40px; line-height: 1.15; letter-spacing: 0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .card .gap { font-size: 11px; color: var(--faint); }
+  .card .stats { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(85, 82, 75, 0.25); font-size: 11px; letter-spacing: 0.08em; }
+  .card .stat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 2px 0; }
+  .card .stat span:first-child { color: var(--faint); }
+  .card .stat span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) {
+    .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .card { padding: 10px 8px 12px; }
+    .card .total { font-size: 30px; }
+  }
 
   .controls { display: flex; gap: 18px; margin-top: 20px; font-size: 12px; }
   .controls button {
@@ -47,7 +65,7 @@
   .controls button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .lead { margin: 14px 0 0; font-size: 12px; color: var(--faint); max-width: 60em; }
 
-  .plot { position: relative; margin-top: 16px; }
+  .plot { position: relative; margin-top: 40px; }
   svg { display: block; width: 100%; height: auto; overflow: visible; }
   svg text { font-family: "IBM Plex Mono", ui-monospace, monospace; font-style: italic; letter-spacing: 0.12em; fill: var(--ink); }
   .tooltip {
@@ -66,10 +84,7 @@
 </head>
 <body>
 <main>
-  <div class="top">
-    <h1 id="title">Daily GitHub contributions</h1>
-    <div class="legend" id="legend" role="group" aria-label="Highlight a player"></div>
-  </div>
+  <h1 id="title">Daily GitHub contributions</h1>
 
   <div class="controls" role="group" aria-label="Time range">
     <button data-days="30" aria-pressed="false">30 days</button>
@@ -77,6 +92,7 @@
     <button data-days="365" aria-pressed="true">1 year</button>
   </div>
   <p class="lead" id="lead">Loading…</p>
+  <div class="scores" id="scores" role="group" aria-label="Standings. Pick a player to highlight them on the charts."></div>
 
   <div class="plot">
     <div id="chart"></div>
@@ -105,7 +121,7 @@
   let days = 365;
   let data = null; // [{ date, counts: [one per player] }]
 
-  // The highlighted player gets the hatched area. Clicking a name in the legend picks them, and it's remembered for next time.
+  // The highlighted player gets the hatched area. Clicking their card picks them, and it's remembered for next time.
   let focusName = null;
   try { focusName = localStorage.getItem("focus"); } catch (e) {}
   const focused = () => players.find(u => u.name.toLowerCase() === (focusName || "").toLowerCase()) || players[0];
@@ -130,21 +146,19 @@
     $("title").textContent = "Daily GitHub contributions, " +
       (names.length === 1 ? names[0] : names.length === 2 ? `${f.name} compared to ${names.find(n => n !== f.name)}` :
        names.length <= 4 ? `${list(names)} compared` : `${names.length} players compared`);
-    $("legend").innerHTML = players.map(u => players.length > 1
-      ? `<button type="button" data-name="${u.name}" aria-pressed="${u === f}"><i style="background:${colorOf(u)}"></i>${u.name}</button>`
-      : `<span><i style="background:${colorOf(u)}"></i>${u.name}</span>`).join("");
     $("who").textContent = list(names);
   }
   header();
 
-  $("legend").addEventListener("click", e => {
-    const b = e.target.closest("button");
-    if (!b) return;
+  // A card highlights its player. The cards get redrawn, so keyboard focus is put back on the one picked.
+  $("scores").addEventListener("click", e => {
+    const b = e.target.closest(".card");
+    if (!b || players.length < 2) return;
     focusName = b.dataset.name;
     try { localStorage.setItem("focus", focusName); } catch (e) {}
     header();
-    if (data) render();
-    $("legend").querySelector(`[data-name="${focusName}"]`).focus();
+    render();
+    $("scores").querySelector(`[data-name="${focusName}"]`)?.focus();
   });
 
   async function load() {
@@ -188,25 +202,42 @@
   function render() {
     const rows = data.slice(-days);
     const vals = series(rows);
-    const totals = players.map((_, s) => rows.reduce((a, r) => a + r.counts[s], 0));
-    $("lead").textContent = standing(totals) + ` over the last ${rows.length} days` +
-      (rows.length > 120 ? ", drawn as a 7-day average." : ".") +
+    $("lead").textContent = `Contributions in the last ${rows.length} days` +
+      (rows.length > 120 ? ", the chart drawn as a 7-day average." : ".") +
       (missing.length ? ` Couldn't load ${list(missing)}.` : "");
+    drawScores(rows);
     drawChart(rows, vals);
     drawBubbles(rows);
   }
 
-  // "A leads, 120 to 80", "A leads with 120, ahead of B with 80", "A and B share the lead at 120", "Level at 80 each"
-  function standing(totals) {
-    const n = v => v.toLocaleString();
-    if (players.length === 1) return `${players[0].name}: ${n(totals[0])} contribution${totals[0] === 1 ? "" : "s"}`;
-    const order = players.map((_, s) => s).sort((a, b) => totals[b] - totals[a]);
-    const top = order.filter(s => totals[s] === totals[order[0]]);
-    if (top.length === players.length) return `Level at ${n(totals[0])} each`;
-    if (top.length > 1) return `${list(top.map(s => players[s].name))} share the lead at ${n(totals[top[0]])}`;
-    const [a, b] = order;
-    return players.length === 2 ? `${players[a].name} leads, ${n(totals[a])} to ${n(totals[b])}`
-      : `${players[a].name} leads with ${n(totals[a])}, ahead of ${players[b].name} with ${n(totals[b])}`;
+  // Everyone ranked by contributions in the range. Equal totals share a rank; active days and then list order
+  // decide which of them is shown first.
+  function drawScores(rows) {
+    const f = focused(), n = v => v.toLocaleString();
+    const stats = players.map((u, s) => {
+      let total = 0, active = 0, best = 0, bestDate = null;
+      rows.forEach(r => { const c = r.counts[s]; total += c; if (c) active++; if (c > best) { best = c; bestDate = r.date; } });
+      return { u, total, active, best, bestDate };
+    }).sort((a, b) => b.total - a.total || b.active - a.active || a.u.i - b.u.i);
+    stats.forEach((st, k) => st.rank = k && st.total === stats[k - 1].total ? stats[k - 1].rank : k + 1);
+    const top = stats[0].total, leaders = stats.filter(st => st.total === top).length;
+    const runnerUp = stats.find(st => st.total < top);
+    const gap = st => players.length === 1 ? "contributions"
+      : st.total < top ? `${n(top - st.total)} behind`
+      : leaders === players.length ? "all level"
+      : leaders > 1 ? "tied for the lead"
+      : `leads by ${n(top - runnerUp.total)}`;
+    const stat = (k, v) => `<span class="stat"><span>${k}</span><span>${v}</span></span>`;
+    $("scores").innerHTML = stats.map(st => `
+      <button type="button" class="card" data-name="${st.u.name}" aria-pressed="${players.length > 1 && st.u === f}" style="--c:${colorOf(st.u)}">
+        <span class="who"><span class="rank">${st.rank}</span><span class="name">${st.u.name}</span></span>
+        <span class="total">${n(st.total)}</span>
+        <span class="gap">${gap(st)}</span>
+        <span class="stats">
+          ${stat("Active days", st.active)}
+          ${stat("Best day", st.best ? `${n(st.best)} · ${fmt(st.bestDate)}` : "–")}
+        </span>
+      </button>`).join("");
   }
 
   function drawChart(rows, vals) {
