@@ -102,7 +102,7 @@
   <h2>Average contributions by day of the week</h2>
   <div class="bubbles" id="bubbles"></div>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. A streak is days in a row with at least one contribution; today doesn't break it until it's over. Best streak covers the past year. <span id="stamp"></span></p>
 </main>
 
 <script>
@@ -212,6 +212,19 @@
     drawBubbles(rows);
   }
 
+  // Days in a row with at least one contribution, over everything loaded (the past year), whatever range is shown.
+  // Today, in the viewer's own time zone, doesn't break a streak while it's still going: an empty today is skipped.
+  function streaks(s) {
+    const d = new Date(), pad = v => String(v).padStart(2, "0");
+    const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    let longest = 0, run = 0;
+    data.forEach(r => { run = r.counts[s] ? run + 1 : 0; longest = Math.max(longest, run); });
+    let i = data.length - 1, current = 0;
+    while (i >= 0 && !data[i].counts[s] && data[i].date >= today) i--;
+    while (i >= 0 && data[i].counts[s]) { current++; i--; }
+    return { current, longest };
+  }
+
   // Everyone ranked by contributions in the range. Equal totals share a rank; active days and then list order
   // decide which of them is shown first.
   function drawScores(rows) {
@@ -219,7 +232,7 @@
     const stats = players.map((u, s) => {
       let total = 0, active = 0, best = 0, bestDate = null;
       rows.forEach(r => { const c = r.counts[s]; total += c; if (c) active++; if (c > best) { best = c; bestDate = r.date; } });
-      return { u, total, active, best, bestDate };
+      return { u, total, active, best, bestDate, ...streaks(s) };
     }).sort((a, b) => b.total - a.total || b.active - a.active || a.u.i - b.u.i);
     stats.forEach((st, k) => st.rank = k && st.total === stats[k - 1].total ? stats[k - 1].rank : k + 1);
     const top = stats[0].total, leaders = stats.filter(st => st.total === top).length;
@@ -230,12 +243,15 @@
       : leaders > 1 ? "tied for the lead"
       : `leads by ${n(top - runnerUp.total)}`;
     const stat = (k, v) => `<span class="stat"><span>${k}</span><span>${v}</span></span>`;
+    const dayCount = v => `${v} day${v === 1 ? "" : "s"}`;
     $("scores").innerHTML = stats.map(st => `
       <button type="button" class="card" data-name="${st.u.name}" aria-pressed="${players.length > 1 && st.u === f}" style="--c:${colorOf(st.u)}">
         <span class="who"><span class="rank">${st.rank}</span><span class="name">${st.u.name}</span></span>
         <span class="total">${n(st.total)}</span>
         <span class="gap">${gap(st)}</span>
         <span class="stats">
+          ${stat("Streak", dayCount(st.current))}
+          ${stat("Best streak", dayCount(st.longest))}
           ${stat("Active days", st.active)}
           ${stat("Best day", st.best ? `${n(st.best)} · ${fmt(st.bestDate)}` : "–")}
         </span>
