@@ -14,7 +14,6 @@
     --faint: #8b867a;
     --red: #e8524f;
     --red-soft: #f08a7d;
-    --blue: #86b6c6;
     --hatch: rgba(232, 82, 79, 0.35);
     --wash: rgba(232, 82, 79, 0.08);
   }
@@ -63,7 +62,7 @@
 <body>
 <main>
   <div class="top">
-    <h1>Daily GitHub contributions, korvowastaken compared to SammyG02</h1>
+    <h1 id="title">Daily GitHub contributions</h1>
     <div class="legend" id="legend"></div>
   </div>
 
@@ -82,38 +81,71 @@
   <h2>Average contributions by day of the week</h2>
   <div class="bubbles" id="bubbles"></div>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of korvowastaken and SammyG02, via github-contributions-api.jogruber.de. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. <span id="stamp"></span></p>
 </main>
 
 <script>
-  const USERS = [
-    { name: "korvowastaken", color: "var(--red)", mark: "area" },
-    { name: "SammyG02", color: "var(--blue)", mark: "line" },
-  ];
+  // The players, in order. Add a GitHub username here to add someone; ?players=a,b,c overrides the list for one visit.
+  const PLAYERS = ["korvowastaken", "SammyG02"];
+  // Colors go by place in the list, never by rank, so nobody's color changes when the standings do.
+  // These five stay distinguishable from each other on this paper, colorblind vision included.
+  // Past five, lines can't all be told apart by color, so the first player keeps red and the rest are drawn gray.
+  const PALETTE = ["#e8524f", "#3fa2d4", "#d99a1a", "#2f9a5a", "#8b5ccc"];
+  const GRAY = "#a39e92";
   const REFRESH_MS = 5 * 60 * 1000;
+
+  const USERS = readPlayers().map((name, i, all) => ({
+    name, color: all.length <= PALETTE.length || i === 0 ? PALETTE[i] : GRAY,
+  }));
+  let players = USERS; // the ones whose data loaded
+  let missing = [];    // the ones whose data didn't
   let days = 365;
-  let data = null; // [{ date, counts: [a, b] }]
+  let data = null; // [{ date, counts: [one per player] }]
 
   const $ = id => document.getElementById(id);
   const dt = d => new Date(d + "T00:00:00");
   const fmt = (d, o = { month: "short", day: "numeric" }) => dt(d).toLocaleDateString("en-US", o).toUpperCase();
+  const list = names => names.length < 3 ? names.join(" and ") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
 
-  $("legend").innerHTML = USERS.map(u => `<span><i style="background:${u.color}"></i>${u.name}</span>`).join("");
+  // Only valid GitHub usernames get through, since names are written into the page
+  function readPlayers() {
+    const q = new URLSearchParams(location.search).get("players");
+    const names = (q || "").split(",").map(s => s.trim())
+      .filter(s => /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(s))
+      .filter((s, i, a) => a.findIndex(t => t.toLowerCase() === s.toLowerCase()) === i);
+    return names.length ? names : PLAYERS;
+  }
+
+  function header() {
+    const names = players.map(u => u.name);
+    $("title").textContent = "Daily GitHub contributions, " +
+      (names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} compared to ${names[1]}` :
+       names.length <= 4 ? `${list(names)} compared` : `${names.length} players compared`);
+    $("legend").innerHTML = players.map(u => `<span><i style="background:${u.color}"></i>${u.name}</span>`).join("");
+    $("who").textContent = list(names);
+  }
+  header();
 
   async function load() {
-    try {
-      const results = await Promise.all(USERS.map(u =>
-        fetch(`https://github-contributions-api.jogruber.de/v4/${u.name}?y=last`, { cache: "no-store" })
-          .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
-      const today = new Date().toISOString().slice(0, 10);
-      const maps = results.map(r => new Map(r.contributions.map(c => [c.date, c.count])));
-      const dates = [...maps[0].keys()].filter(d => d <= today).sort();
-      data = dates.map(date => ({ date, counts: maps.map(m => m.get(date) || 0) }));
-      $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ", refreshes every 5 minutes.";
-      render();
-    } catch (e) {
+    const results = await Promise.allSettled(USERS.map(u =>
+      fetch(`https://github-contributions-api.jogruber.de/v4/${u.name}?y=last`, { cache: "no-store" })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+    const ok = results.map(r => r.status === "fulfilled");
+    if (!ok.some(Boolean)) {
       if (!data) $("chart").innerHTML = `<p class="error">Couldn't reach the contribution data. Trying again in 5 minutes.</p>`;
+      return;
     }
+    // If someone already on the chart fails on a refresh, keep the last full set rather than drop them from it
+    if (data && ok.some((k, i) => !k && players.includes(USERS[i]))) return;
+    players = USERS.filter((_, i) => ok[i]);
+    missing = USERS.filter((_, i) => !ok[i]).map(u => u.name);
+    const today = new Date().toISOString().slice(0, 10);
+    const maps = results.filter(r => r.status === "fulfilled").map(r => new Map(r.value.contributions.map(c => [c.date, c.count])));
+    const dates = [...new Set(maps.flatMap(m => [...m.keys()]))].filter(d => d <= today).sort();
+    data = dates.map(date => ({ date, counts: maps.map(m => m.get(date) || 0) }));
+    $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ", refreshes every 5 minutes.";
+    header();
+    render();
   }
 
   // Over a year, a 7-day average keeps the shape readable; shorter ranges show each day
@@ -121,7 +153,7 @@
     const win = rows.length > 120 ? 7 : 1;
     return rows.map((r, i) => {
       const from = Math.max(0, i - win + 1), span = data.length - rows.length;
-      return USERS.map((_, s) => {
+      return players.map((_, s) => {
         let sum = 0, k = 0;
         for (let j = i - win + 1; j <= i; j++) {
           const row = j >= 0 ? rows[j] : data[span + j];
@@ -135,13 +167,25 @@
   function render() {
     const rows = data.slice(-days);
     const vals = series(rows);
-    const totals = USERS.map((_, s) => rows.reduce((a, r) => a + r.counts[s], 0));
-    const lead = totals[0] === totals[1] ? -1 : totals[0] > totals[1] ? 0 : 1;
-    $("lead").textContent = (lead < 0 ? `Level at ${totals[0].toLocaleString()} each` :
-      `${USERS[lead].name} leads, ${totals[lead].toLocaleString()} to ${totals[1 - lead].toLocaleString()}`) +
-      ` over the last ${rows.length} days` + (rows.length > 120 ? ", drawn as a 7-day average." : ".");
+    const totals = players.map((_, s) => rows.reduce((a, r) => a + r.counts[s], 0));
+    $("lead").textContent = standing(totals) + ` over the last ${rows.length} days` +
+      (rows.length > 120 ? ", drawn as a 7-day average." : ".") +
+      (missing.length ? ` Couldn't load ${list(missing)}.` : "");
     drawChart(rows, vals);
     drawBubbles(rows);
+  }
+
+  // "A leads, 120 to 80", "A leads with 120, ahead of B with 80", "A and B share the lead at 120", "Level at 80 each"
+  function standing(totals) {
+    const n = v => v.toLocaleString();
+    if (players.length === 1) return `${players[0].name}: ${n(totals[0])} contribution${totals[0] === 1 ? "" : "s"}`;
+    const order = players.map((_, s) => s).sort((a, b) => totals[b] - totals[a]);
+    const top = order.filter(s => totals[s] === totals[order[0]]);
+    if (top.length === players.length) return `Level at ${n(totals[0])} each`;
+    if (top.length > 1) return `${list(top.map(s => players[s].name))} share the lead at ${n(totals[top[0]])}`;
+    const [a, b] = order;
+    return players.length === 2 ? `${players[a].name} leads, ${n(totals[a])} to ${n(totals[b])}`
+      : `${players[a].name} leads with ${n(totals[a])}, ahead of ${players[b].name} with ${n(totals[b])}`;
   }
 
   function drawChart(rows, vals) {
@@ -162,20 +206,23 @@
     const y = v => m.t + ih - (v / max) * ih;
     const base = m.t + ih;
 
-    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions, ${USERS[0].name} as a hatched area and ${USERS[1].name} as a line, last ${rows.length} days">`;
+    const others = players.length === 2 ? `${players[1].name} as a line` : players.length > 2 ? "everyone else as lines" : "";
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions, ${players[0].name} as a hatched area${others ? " and " + others : ""}, last ${rows.length} days">`;
     svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="9" stroke="var(--hatch)" stroke-width="1"/></pattern></defs>`;
 
-    // Area: korvowastaken
-    const pts0 = vals.map((v, i) => [x(i), y(v[0])]);
-    const line0 = pts0.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+    const path = s => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[s]).toFixed(1)}`).join("");
+
+    // The first player is a hatched area; the hatching also tells red from green for colorblind readers
+    const line0 = path(0);
     svg += `<path d="${line0}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="var(--wash)"/>`;
     svg += `<path d="${line0}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="url(#hatch)"/>`;
-    svg += `<path d="${line0}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`;
 
-    // Line: SammyG02
-    const line1 = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[1]).toFixed(1)}`).join("");
-    svg += `<path d="${line1}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    // Everyone else is a line. Gray lines go underneath, so the first player's line and any colored ones stay on top
+    const lineAt = s => `<path d="${path(s)}" fill="none" stroke="${players[s].color}" stroke-width="${players[s].color === GRAY ? 1.5 : 3}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    players.forEach((u, s) => { if (s && u.color === GRAY) svg += lineAt(s); });
+    svg += `<path d="${line0}" fill="none" stroke="${players[0].color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    players.forEach((u, s) => { if (s && u.color !== GRAY) svg += lineAt(s); });
 
     // X labels: months for a year, dates otherwise
     if (rows.length > 120) {
@@ -215,7 +262,7 @@
       const i = Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
       const cx = x(i); xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
       tip.innerHTML = `<div>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
-        USERS.map((u, s) => `<div class="row"><i style="background:${u.color}"></i>${u.name}: ${rows[i].counts[s]}</div>`).join("");
+        players.map((u, s) => `<div class="row"><i style="background:${u.color}"></i>${u.name}: ${rows[i].counts[s]}</div>`).join("");
       tip.style.opacity = 1;
       const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
       const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
@@ -228,18 +275,23 @@
     hit.addEventListener("pointerleave", () => { tip.style.opacity = 0; xh.setAttribute("opacity", 0); });
   }
 
-  // Picks the annotations (each person's biggest peak, and the most lopsided day) and gives each label
-  // a row and an x range. A label takes the spot nearest its point that clears every label and sideways
-  // leader in its row and every leader dropping from the rows above; if its row has no such spot, it tries the next.
+  // Picks the annotations (the biggest peak of each of the top three players in the range, and the most
+  // lopsided day) and gives each label a row and an x range. A label takes the spot nearest its point that
+  // clears every label and sideways leader in its row and every leader dropping from the rows above;
+  // if its row has no such spot, it tries the next.
   function placeLabels(rows, vals, x, W, fs) {
     const notes = [];
-    USERS.forEach((u, s) => {
+    const total = s => rows.reduce((a, r) => a + r.counts[s], 0);
+    players.map((_, s) => s).sort((a, b) => total(b) - total(a)).slice(0, 3).forEach(s => {
       let bi = 0; vals.forEach((v, i) => { if (v[s] > vals[bi][s]) bi = i; });
-      notes.push({ i: bi, v: vals[bi][s], text: [`${u.name}'s`, `busiest ${rows.length > 120 ? "week" : "day"}`, fmt(rows[bi].date)] });
+      notes.push({ i: bi, v: vals[bi][s], text: [`${players[s].name}'s`, `busiest ${rows.length > 120 ? "week" : "day"}`, fmt(rows[bi].date)] });
     });
-    let gi = 0; rows.forEach((r, i) => { if (Math.abs(r.counts[0] - r.counts[1]) > Math.abs(rows[gi].counts[0] - rows[gi].counts[1])) gi = i; });
-    if (!notes.some(n => Math.abs(n.i - gi) < rows.length * 0.08))
-      notes.push({ i: gi, v: Math.max(...vals[gi]), text: ["Widest gap", fmt(rows[gi].date)] });
+    if (players.length > 1) {
+      const spread = r => Math.max(...r.counts) - Math.min(...r.counts);
+      let gi = 0; rows.forEach((r, i) => { if (spread(r) > spread(rows[gi])) gi = i; });
+      if (!notes.some(n => Math.abs(n.i - gi) < rows.length * 0.08))
+        notes.push({ i: gi, v: Math.max(...vals[gi]), text: ["Widest gap", fmt(rows[gi].date)] });
+    }
 
     const charW = fs * 0.72, gap = 16, placed = [];
     notes.sort((a, b) => b.v - a.v).forEach(n => {
@@ -272,22 +324,24 @@
 
   function drawBubbles(rows) {
     const names = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-    const avg = USERS.map((_, s) => names.map((_, d) => {
+    const avg = players.map((_, s) => names.map((_, d) => {
       const r = rows.filter(r => (dt(r.date).getDay() + 6) % 7 === d);
       return r.reduce((a, x) => a + x.counts[s], 0) / Math.max(1, r.length);
     }));
     const W = Math.max(320, $("bubbles").clientWidth || 980), small = W < 600;
-    const rowH = small ? 90 : 130, H = rowH * 2 + 40, colW = (W - (small ? 90 : 150)) / 7, left = small ? 90 : 150;
+    // Rows get shorter past three players, so the section doesn't grow too tall
+    const rowH = (small ? 90 : 130) * (players.length > 3 ? 0.7 : 1);
+    const H = rowH * players.length + 40, colW = (W - (small ? 90 : 150)) / 7, left = small ? 90 : 150;
     const rMax = Math.min(colW, rowH) * 0.42, top = Math.max(0.01, ...avg.flat());
     const fs = small ? 9 : 11;
     let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average contributions per weekday for each person">`;
-    USERS.forEach((u, s) => {
+    players.forEach((u, s) => {
       const cy = rowH / 2 + s * rowH;
       svg += `<text x="0" y="${cy + 4}" font-size="${fs}">${small ? u.name.slice(0, 8) : u.name}</text>`;
       names.forEach((n, d) => {
         const cx = left + colW * d + colW / 2, r = Math.max(2, Math.sqrt(avg[s][d] / top) * rMax);
         svg += `<line x1="${cx}" x2="${cx}" y1="${cy - rowH * 0.46}" y2="${cy + rowH * 0.46}" stroke="var(--faint)" stroke-width="1" opacity="0.5"/>`;
-        svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${s ? "var(--blue)" : "var(--red-soft)"}"><title>${u.name}, ${n}: ${avg[s][d].toFixed(1)} a day</title></circle>`;
+        svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${s ? u.color : "var(--red-soft)"}"><title>${u.name}, ${n}: ${avg[s][d].toFixed(1)} a day</title></circle>`;
       });
     });
     names.forEach((n, d) => svg += `<text x="${left + colW * d + colW / 2}" y="${H - 8}" text-anchor="middle" font-size="${fs}">${n}</text>`);
