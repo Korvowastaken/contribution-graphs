@@ -1,3 +1,4 @@
+import { RISK_HOURS } from "./config.js";
 import { state, duelPair, setDuel, colorOf } from "./state.js";
 import { points, streaks, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
@@ -89,12 +90,15 @@ function tab(u, side) {
   const s = state.players.indexOf(u), c = rgb(colorOf(u, side));
   const { current } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
   const bg = `background: rgba(${c}, 0.2)`; // a plain tint, so the writing on the tab stays easy to read
+  // At risk only near the end of the day: nothing in yet, and RISK_HOURS or fewer left before midnight
+  const now = new Date(), hoursLeft = 24 - now.getHours() - now.getMinutes() / 60;
+  const risk = !today && current > 0 && hoursLeft <= RISK_HOURS;
   const name = state.players.length > 2
     ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
         `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
-      <span class="line">${name}<span class="cal-streak${!today && current ? " risk" : ""}">streak ${current}${!today && current ? " at risk" : ""}</span></span>
+      <span class="line">${name}<span class="cal-streak${risk ? " risk" : ""}">streak ${current}${risk ? " at risk" : ""}</span></span>
       <span class="cal-today">${today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
     </div>${letters}</div>`;
 }

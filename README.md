@@ -9,7 +9,8 @@ you flip through month by month, with this year's trend underneath.
   done. Hover or tap a day to see the numbers for both players; click it to keep them showing. The score for each
   week sits between the two, and ‹ › turn the page.
 - **The tabs** at the top of each side show the player's current streak (days in a row with at least one
-  contribution) and how much they've done today. A streak shows **at risk** in red when nothing's in yet today.
+  contribution) and how much they've done today. A streak shows **at risk** in red when nothing's in yet
+  today and the day is nearly over (the last 6 hours before midnight; change `RISK_HOURS` in `js/config.js`).
 - **Score by**, top right, picks what the scores count:
   - **Contributions**: everything GitHub counts. The default.
   - **Points**: a day is worth 1 for any contribution, 2 from 2, 3 from 5 and 4 from 10 or more, so turning up
