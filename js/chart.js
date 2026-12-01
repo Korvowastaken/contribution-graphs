@@ -62,10 +62,14 @@ export function drawChart(onPickMonth) {
   if (sides[1]) svg += `<path d="${path(1)}" fill="none" stroke="${colors[1]}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
 
   // Months along the bottom (every other one on a phone). One right at either edge lines up inward to stay whole.
+  // The calendar's month is always named, in bold, under its shading.
+  // On a phone, where only every other month fits, the months either side of it step aside to make room.
   rows.forEach((r, i) => {
-    if (dt(r.date).getDate() === 1 && (!small || dt(r.date).getMonth() % 2 === 0)) {
+    const d = dt(r.date), apart = (d.getFullYear() - shown.getFullYear()) * 12 + d.getMonth() - shown.getMonth();
+    const isShown = apart === 0;
+    if (d.getDate() === 1 && (!small || isShown || (d.getMonth() % 2 === 0 && Math.abs(apart) !== 1))) {
       const anchor = x(i) > W - 20 ? "end" : x(i) < 20 ? "start" : "middle";
-      svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${anchor}" font-size="${fs}">${fmt(r.date, { month: "short" })}</text>`;
+      svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${anchor}" font-size="${fs}"${isShown ? ' font-weight="600" style="fill: var(--ink-strong)"' : ""}>${fmt(r.date, { month: "short" })}</text>`;
     }
   });
 
@@ -88,16 +92,18 @@ export function drawChart(onPickMonth) {
   $("chart").innerHTML = svg;
 
   const el = $("chart").querySelector("svg"), tip = $("tooltip"), xh = $("xhair"), plot = $("chart").parentElement;
-  // Hidden, the details box is taken out of the layout entirely, so a stale position can't widen the page
-  const hide = () => { tip.style.display = "none"; xh.setAttribute("opacity", 0); };
-  hide();
   const at = e => {
     const p = el.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
     const loc = p.matrixTransform(el.getScreenCTM().inverse());
     return Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
   };
-  const show = e => {
-    const i = at(e), cx = x(i);
+  const pinnedAt = () => rows.findIndex(r => r.date === pinned);
+
+  // Hidden, the details box is taken out of the layout entirely, so a stale position can't widen the page
+  const hide = () => { tip.style.display = "none"; tip.classList.remove("pinned"); xh.setAttribute("opacity", 0); };
+  // A day's details: on hover a preview, once clicked they stay open (with buttons) until closed
+  const show = (i, pin) => {
+    const cx = x(i);
     xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
     // That day's own numbers, as on the original chart
     const day = s => {
@@ -105,24 +111,54 @@ export function drawChart(onPickMonth) {
       if (days) return `${c ? "active" : rows[i].date === localToday() ? "nothing yet" : "nothing"} · ${vals[i][s]} of the last 7 days`;
       return `${n(metric.of(c))} ${metric.unit === "pts" ? (metric.of(c) === 1 ? "pt" : "pts") : c === 1 ? "contribution" : "contributions"}`;
     };
-    tip.innerHTML = `<div>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
-      sides.map((u, s) => `<div class="row"><i style="background:${colors[s]}"></i>${u.name}: ${day(s)}</div>`).join("");
+    tip.innerHTML = `<div class="tip-head"><span>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</span>` +
+        (pin ? `<button type="button" class="tip-close" aria-label="Close these details">×</button>` : "") + `</div>` +
+      sides.map((u, s) => `<div class="row"><i style="background:${colors[s]}"></i>${u.name}: ${day(s)}</div>`).join("") +
+      (pin ? `<button type="button" class="tip-open">Show in calendar ↑</button>` : "");
+    tip.classList.toggle("pinned", !!pin);
     tip.style.display = "block";
     const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
     const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
     tip.style.left = Math.max(0, px + 12 + tw > pb.width ? px - tw - 12 : px + 12) + "px";
     tip.style.top = (m.t / W * sb.width) + "px";
   };
-  const hit = $("hit");
-  hit.addEventListener("pointermove", show);
-  hit.addEventListener("pointerdown", show);
-  hit.addEventListener("pointerleave", hide);
-  // Clicking turns the calendar to the month clicked
-  hit.addEventListener("click", e => {
-    const d = dt(rows[at(e)].date);
+  // After hovering away, go back to the day kept open, if any
+  const rest = () => { const i = pinnedAt(); if (i >= 0) show(i, true); else hide(); };
+  const pin = i => { pinned = rows[i].date; show(i, true); };
+  const unpin = () => { pinned = null; hide(); };
+  const openInCalendar = () => {
+    const d = dt(pinned);
     onPickMonth((now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth());
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("cal").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  };
+  rest(); // keeps a day open across redraws (a new score mode, a refresh, a resize)
+
+  const hit = $("hit");
+  hit.addEventListener("pointermove", e => show(at(e), pinned === rows[at(e)].date));
+  hit.addEventListener("pointerleave", rest);
+  // Click a day to keep its details open; click it again to close them
+  hit.addEventListener("click", e => { const i = at(e); if (pinned === rows[i].date) unpin(); else pin(i); });
+  tip.onclick = e => {
+    if (e.target.closest(".tip-close")) unpin();
+    else if (e.target.closest(".tip-open")) openInCalendar();
+  };
+  // From the keyboard: Tab to the chart, ← → a day (with Shift a week), Enter to open it in the calendar, Esc to close
+  el.setAttribute("tabindex", "0");
+  el.addEventListener("keydown", e => {
+    const i = pinnedAt();
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 7 : 1);
+      pin(i < 0 ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + step)));
+      e.preventDefault();
+    } else if (e.key === "Enter" && i >= 0) openInCalendar();
+    else if (e.key === "Escape") unpin();
   });
 }
+
+// The day whose details are kept open, as a date, so it survives the chart being redrawn
+let pinned = null;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned) { pinned = null; const t = $("tooltip"); t.style.display = "none"; t.classList.remove("pinned"); document.getElementById("xhair")?.setAttribute("opacity", 0); } });
 
 // Picks the annotations (each player's busiest week, and the week with the widest gap between them) and gives
 // each label a row and an x range. A label takes the spot nearest its point that clears every label and sideways
