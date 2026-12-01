@@ -8,7 +8,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 // picked at the top right (state.metric); the shading stays the same whichever it is.
 
 const ALPHA = [0, 0.3, 0.52, 0.76, 1];
-const TURN_MS = 640;
+const TURN_MS = 720; // a little longer than the turn itself (700ms in style.css), so it always finishes first
 const rgb = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(", ");
 const n = v => v.toLocaleString("en-US");
 const plural = (v, word) => `${n(v)} ${word}${v === 1 ? "" : "s"}`;
@@ -56,7 +56,7 @@ function page(back, sides) {
     const won = counted && !live && sides[1] && a !== b ? `; box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}` : "";
     const long = (n(a) + n(b)).length > 5 ? " long" : ""; // big contribution counts get smaller type to fit
     cells.forEach((c, side) => dayRows[side].push(`<div class="cal-days">${c}</div>`));
-    weeks.push(row => `<div class="cal-week${live ? " live" : ""}${long}" style="grid-column: 2; grid-row: ${row}${won}">${shown}</div>`);
+    weeks.push((row, extra) => `<div class="cal-week${live ? " live" : ""}${long}${extra}" style="grid-column: 2; grid-row: ${row}${won}">${shown}</div>`);
   }
 
   const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -69,7 +69,7 @@ function page(back, sides) {
   return {
     back, pts, weeks, rows: weeks.length,
     short: first.toLocaleDateString("en-US", { month: "short" }),
-    middle: `<div class="cal-band-mid" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
+    middle: extra => `<div class="cal-band-mid${extra}" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
     side: s => `<div class="cal-band-side${s ? " right" : ""}">${arrow(s)}</div>${dayRows[s].join("")}<div class="cal-end"></div>`,
   };
 }
@@ -101,30 +101,36 @@ function tab(u, side) {
 // The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
 // and the middle with the month's name and the week scores. Each page spans all its rows and lines its own rows up
 // with the sheet's (a subgrid), so the days and the week scores stay level. Turning a page turns only the two
-// sides; the middle stays put and shows the month being turned to straight away.
+// sides; the middle stays put and fades in the month being turned to straight away.
+let lastShown = null; // the month the middle showed last time, so it only fades in when it changes
 export function drawCalendar() {
   const sides = duelPair(), back = state.monthsBack;
   // Later: each side's page lifts away over the binding. Earlier: the earlier page drops down onto it.
+  // The page beneath (cal-under) takes the turning page's shadow.
   const layers = !turning ? [[back, ""]]
-    : turning.to < turning.from ? [[turning.to, ""], [turning.from, "cal-up"]]
-    : [[turning.from, ""], [turning.to, "cal-down"]];
+    : turning.to < turning.from ? [[turning.to, "cal-under"], [turning.from, "cal-up"]]
+    : [[turning.from, "cal-under"], [turning.to, "cal-down"]];
   const pages = layers.map(([b, cls]) => ({ ...page(b, sides), cls }));
   const shown = pages.find(p => p.back === (turning ? turning.to : back));
+  const fade = lastShown !== null && lastShown !== shown.back ? " cal-fade" : "";
+  lastShown = shown.back;
   const tall = Math.max(...pages.map(p => p.rows));
   const sidePages = s => pages.map(p =>
     `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1 / span ${p.rows + 2}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
+  const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
       ${tab(sides[0], 0)}
-      <div class="cal-score"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
+      <div class="cal-score${fade}"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
       ${tab(sides[1], 1)}
     </div>
-    <div class="cal-sheet" style="grid-template-rows: auto repeat(${tall}, auto) auto">
+    <div class="cal-sheet${turning ? (turning.to < turning.from ? " turning-up" : " turning-down") : ""}" style="grid-template-rows: auto repeat(${tall}, auto) auto">
       ${sidePages(0)}
-      ${shown.middle}${shown.weeks.map((w, k) => w(k + 2)).join("")}
+      ${shown.middle(fade)}${shown.weeks.map((w, k) => w(k + 2, fade)).join("")}
       ${sidePages(1)}
     </div>`;
+  glideHeight($("cal").querySelector(".cal-sheet"), before);
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 
   // The key under the calendar: each step half the left player's color and half the right's, as bright as the days
@@ -132,6 +138,20 @@ export function drawCalendar() {
   const step = a => tones.length > 1
     ? `linear-gradient(90deg, rgba(${tones[0]}, ${a}) 50%, rgba(${tones[1]}, ${a}) 50%)` : `rgba(${tones[0]}, ${a})`;
   $("key-scale").innerHTML = `less <i class="k0"></i>${ALPHA.slice(1).map(a => `<i style="background: ${step(a)}"></i>`).join("")} more`;
+}
+
+// When a month has a different number of weeks than the last, the sheet's height glides to its new size instead of
+// jumping, so nothing below it snaps. Growing, the extra row is revealed from the bottom; the top isn't clipped,
+// so the turning pages can still rise above it.
+function glideHeight(el, from) {
+  const to = el.offsetHeight;
+  if (!from || Math.abs(from - to) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.style.height = `${from}px`;
+  el.style.clipPath = "inset(-100vh -100vw 0 -100vw)";
+  el.getBoundingClientRect(); // start from the old height
+  el.style.transition = "height 380ms cubic-bezier(0.37, 0, 0.18, 1)";
+  el.style.height = `${to}px`;
+  el.addEventListener("transitionend", () => { el.style.height = el.style.transition = el.style.clipPath = ""; }, { once: true });
 }
 
 // Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.

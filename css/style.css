@@ -119,17 +119,45 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 /* The sheet: each player's page on either side, the month's name and the week scores in the middle (see
    drawCalendar). The pages line their rows up with the sheet's through subgrid, so days and scores stay level.
    No gap between the columns, so the dark band runs unbroken across all three. */
-.cal-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 136px minmax(0, 1fr); perspective: 1800px; }
+.cal-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 136px minmax(0, 1fr); align-content: start; perspective: 1800px; }
 .cal-side { display: grid; grid-template-rows: subgrid; background: var(--paper); }
 
 /* Turning a month turns only the two pages: each lifts up over its binding (later) or the earlier one drops down
-   onto it (earlier), while both sit in the same place. The middle doesn't move. */
-.cal-up, .cal-down { transform-origin: 50% 0; z-index: 2; backface-visibility: hidden; animation: 620ms cubic-bezier(0.45, 0, 0.2, 1) forwards; }
+   onto it (earlier), while both sit in the same place. The middle doesn't move; its new month fades in.
+   For smoothness everything that moves is a transform or an opacity, which the browser animates without redrawing:
+   the turning page darkens as it tips away from the light (an overlay, not a filter), and casts a shadow on the page
+   beneath that fades as it lifts away (or grows as it comes down). The sheet's height glides when the number of
+   weeks changes (see drawCalendar). */
+.cal-side { position: relative; }
+.cal-up, .cal-down {
+  transform-origin: 50% 0; z-index: 2; backface-visibility: hidden; will-change: transform;
+  animation: 700ms cubic-bezier(0.37, 0, 0.18, 1) forwards;
+}
+/* While pages turn, the days sweeping under the pointer mustn't pop up their details */
+.cal-sheet.turning-up .cal-side, .cal-sheet.turning-down .cal-side { pointer-events: none; }
+.cal-sheet.turning-up .cal-tip, .cal-sheet.turning-down .cal-tip { display: none !important; }
 .cal-up { animation-name: cal-up; }
 .cal-down { animation-name: cal-down; }
-@keyframes cal-up { from { transform: rotateX(0deg); filter: brightness(1); } to { transform: rotateX(100deg); filter: brightness(0.8); } }
-@keyframes cal-down { from { transform: rotateX(100deg); filter: brightness(0.8); } to { transform: rotateX(0deg); filter: brightness(1); } }
-@media (prefers-reduced-motion: reduce) { .cal-up, .cal-down { animation: none; } .cal-up { visibility: hidden; } }
+@keyframes cal-up { from { transform: rotateX(0deg); } to { transform: rotateX(100deg); } }
+@keyframes cal-down { from { transform: rotateX(100deg); } to { transform: rotateX(0deg); } }
+.cal-up::before, .cal-down::before, .cal-under::before {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0;
+  animation: 700ms cubic-bezier(0.37, 0, 0.18, 1) forwards;
+}
+.cal-up::before, .cal-down::before { background: rgba(46, 44, 40, 0.28); }
+.cal-up::before { animation-name: cal-dim; }
+.cal-down::before { animation-name: cal-dim; animation-direction: reverse; }
+.cal-under::before { background: linear-gradient(to bottom, rgba(46, 44, 40, 0.3), rgba(46, 44, 40, 0) 75%); }
+.cal-sheet.turning-up .cal-under::before { animation-name: cal-shadow; animation-direction: reverse; }
+.cal-sheet.turning-down .cal-under::before { animation-name: cal-shadow; }
+@keyframes cal-dim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cal-shadow { from { opacity: 0; } to { opacity: 1; } }
+.cal-fade { animation: cal-fade 300ms ease-out both; }
+@keyframes cal-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cal-up, .cal-down, .cal-fade, .cal-up::before, .cal-down::before, .cal-under::before { animation: none; }
+  .cal-up { visibility: hidden; }
+}
 
 /* The dark band: each page's part holds its arrow at the outer edge; the middle part names the month. The name
    may be wider than the middle column (on a phone), so it sits above the pages and spills onto their band. */
