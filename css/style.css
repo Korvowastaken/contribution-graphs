@@ -14,7 +14,7 @@ body {
 }
 main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 
-.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; font-size: 12px; color: var(--faint); }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; font-size: 13px; color: var(--ink); }
 .top h1 { margin: 0; font: inherit; }
 
 /* Score by: Points / Contributions / Days */
@@ -26,6 +26,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .metric button:hover { color: var(--ink); }
 .metric button[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
 .metric button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.metric-note { margin: 2px 0 0; font-size: 12px; color: var(--ink-strong); text-transform: none; letter-spacing: 0.06em; max-width: 72em; }
 .status { margin: 6px 0 0; min-height: 1.5em; font-size: 12px; color: var(--faint); }
 
 /* The calendar: two players side by side, each a column of days under a calendar tab, with the
@@ -44,20 +45,20 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-tab::before { left: 22%; }
 .cal-tab::after { right: 22%; }
 .cal-tab .line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
-.cal-name { font-size: 13px; font-style: normal; font-weight: 600; word-break: break-all; }
+.cal-name { font-size: 14px; font-style: normal; font-weight: 600; color: var(--ink-strong); word-break: break-all; }
 .cal-pick {
-  font: inherit; font-size: 13px; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit;
+  font: inherit; font-size: 14px; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit;
   color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--ink); padding: 0 2px; max-width: 100%; cursor: pointer;
 }
 .cal-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.cal-streak { font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.cal-streak { font-size: 13px; font-style: normal; font-weight: 600; color: var(--ink-strong); white-space: nowrap; }
 .cal-streak.risk { color: var(--risk); }
-.cal-today { font-size: 10px; }
-.cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 10px; text-align: center; color: var(--faint); }
-.cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding-bottom: 12px; }
-.cal-score b { font-size: 30px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
-.cal-score b.long { font-size: 21px; }
-.cal-score span { font-size: 9px; line-height: 1.3; color: var(--faint); text-align: center; }
+.cal-today { font-size: 12px; font-weight: 500; color: var(--ink-strong); }
+.cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 11px; text-align: center; color: var(--ink); }
+.cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12px; }
+.cal-score b { font-size: 30px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; white-space: nowrap; color: var(--ink-strong); }
+.cal-score b.long { font-size: 22px; }
+.cal-score span { font-size: 11px; line-height: 1.3; color: var(--ink); text-align: center; }
 .cal-score .unit-short { display: none; }
 
 /* A month is one page. Turning to another lifts this page up over the binding (later) or drops the
@@ -74,7 +75,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-band { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; background: var(--ink-strong); color: var(--paper); font-size: 11px; }
 .cal-band .title { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .cal-band .title b { font-style: normal; font-weight: 600; letter-spacing: 0.24em; }
-.cal-band .title span { font-size: 9px; opacity: 0.85; }
+.cal-band .title span { font-size: 11px; }
 .cal-nav { font: inherit; font-size: 20px; line-height: 1; color: var(--paper); background: none; border: 0; padding: 6px 12px; min-width: 44px; min-height: 36px; cursor: pointer; }
 .cal-nav:disabled { opacity: 0.3; cursor: default; }
 .cal-nav:focus-visible { outline: 2px solid var(--paper); outline-offset: -2px; }
@@ -99,13 +100,13 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-tip {
   display: none; position: absolute; bottom: calc(100% + 8px); z-index: 5;
   white-space: nowrap; padding: 6px 9px; background: var(--paper); border: 1px solid var(--ink-strong);
-  font-size: 10px; letter-spacing: 0.08em; color: var(--ink-strong); pointer-events: none;
+  font-size: 12px; letter-spacing: 0.06em; color: var(--ink-strong); pointer-events: none;
 }
 .cal-tip.at-start { left: 0; }
 .cal-tip.at-end { right: 0; }
 .cal-dot:hover .cal-tip, .cal-dot:focus .cal-tip { display: block; }
 
-.key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin: 22px 0 0; font-size: 10px; color: var(--faint); }
+.key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin: 22px 0 0; font-size: 12px; color: var(--ink); }
 .key-scale { display: flex; align-items: center; gap: 6px; }
 .key-scale i { width: 12px; height: 12px; border-radius: 50%; }
 .key-scale .k0 { border: 1.5px solid rgba(85, 82, 75, 0.4); }
@@ -114,7 +115,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .key-scale .k3 { background: rgba(85, 82, 75, 0.76); }
 .key-scale .k4 { background: rgb(85, 82, 75); }
 
-.sources { margin-top: 48px; font-size: 10px; color: var(--faint); letter-spacing: 0.08em; text-transform: none; }
+.sources { margin-top: 48px; font-size: 12px; color: var(--faint); letter-spacing: 0.08em; text-transform: none; }
 .sources b { font-weight: 500; text-transform: uppercase; }
 
 @media (max-width: 600px) {
@@ -127,8 +128,10 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-score b.long { font-size: 12px; }
   .cal-score .unit { display: none; }
   .cal-score .unit-short { display: inline; }
+  .cal-score span { font-size: 10px; letter-spacing: 0.04em; }
+  .cal-today { font-size: 11px; }
   .cal-week { font-size: 13px; }
-  .cal-week.long { font-size: 10px; }
+  .cal-week.long { font-size: 11px; }
   .cal-tip { white-space: normal; width: max-content; max-width: 160px; }
   .cal-name, .cal-pick { font-size: 11px; letter-spacing: 0.06em; }
 }

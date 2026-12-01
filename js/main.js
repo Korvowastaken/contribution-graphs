@@ -1,6 +1,7 @@
 // Wires the page together: loads the data and draws the calendar, and refreshes both every 5 minutes.
 // Each part of the page lives in its own module; there's no build step, so the browser loads these files as they are.
 import { REFRESH_MS } from "./config.js";
+import { METRICS } from "./stats.js";
 import { state, setMetric } from "./state.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning } from "./calendar.js";
@@ -33,7 +34,10 @@ async function refresh() {
 
 // Score by: Points / Contributions / Days
 const metricButtons = document.querySelectorAll(".metric button");
-const showMetric = () => metricButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.metric === state.metric));
+const showMetric = () => {
+  metricButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.metric === state.metric));
+  $("metric-note").textContent = METRICS[state.metric].note;
+};
 metricButtons.forEach(b => b.addEventListener("click", () => {
   setMetric(b.dataset.metric);
   showMetric();

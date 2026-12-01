@@ -5,11 +5,15 @@ import { localToday } from "./util.js";
 // showing up every day of a week (7 points or more) beats one huge day (4), so spamming commits doesn't pay.
 export const points = c => c >= 10 ? 4 : c >= 5 ? 3 : c >= 2 ? 2 : c >= 1 ? 1 : 0;
 
-// The ways to keep score, picked at the top right of the page: what a day with c contributions is worth
+// The ways to keep score, picked at the top right of the page: what a day with c contributions is worth,
+// and the line shown under the switch to say how it works
 export const METRICS = {
-  points: { unit: "pts", short: "pts", of: points },
-  contributions: { unit: "contributions", short: "contrib.", of: c => c },
-  days: { unit: "days", short: "days", of: c => (c ? 1 : 0) },
+  contributions: { unit: "contributions", short: "contrib.", of: c => c,
+    note: "Contributions: commits, pull requests, issues and reviews, as GitHub counts them." },
+  points: { unit: "pts", short: "pts", of: points,
+    note: "Points: a day with any contribution scores 1, with 2 or more 2, with 5 or more 3, and with 10 or more 4. One huge day can’t buy the week: showing up every day wins." },
+  days: { unit: "days", short: "days", of: c => (c ? 1 : 0),
+    note: "Days: how many days each player made at least one contribution." },
 };
 
 // Days in a row with at least one contribution, over everything loaded (the past year), whatever month is shown.

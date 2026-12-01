@@ -88,8 +88,7 @@ function tab(u, side) {
   if (!u) return `<div><div class="cal-tab"><span class="cal-name">No rival yet</span><span class="cal-today">Add a player to start a duel</span></div>${letters}</div>`;
   const s = state.players.indexOf(u), c = rgb(colorOf(u, side));
   const { current } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
-  const bg = side ? `background: rgba(${c}, 0.22)`
-    : `background: repeating-linear-gradient(135deg, rgba(${c}, 0.38) 0 1px, transparent 1px 9px), rgba(${c}, 0.12)`;
+  const bg = `background: rgba(${c}, 0.2)`; // a plain tint, so the writing on the tab stays easy to read
   const name = state.players.length > 2
     ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
         `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
