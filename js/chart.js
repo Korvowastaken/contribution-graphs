@@ -88,7 +88,8 @@ export function drawChart(onPickMonth) {
   });
 
   svg += `<line id="xhair" y1="${m.t}" y2="${base}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
-  svg += `<rect id="hit" x="${m.l}" y="0" width="${iw}" height="${H}" fill="transparent" style="cursor: pointer"/></svg>`;
+  // The whole width takes clicks and taps, so the first and last days of the year aren't on a knife edge
+  svg += `<rect id="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent" style="cursor: pointer"/></svg>`;
   $("chart").innerHTML = svg;
 
   const el = $("chart").querySelector("svg"), tip = $("tooltip"), xh = $("xhair"), plot = $("chart").parentElement;
@@ -119,10 +120,11 @@ export function drawChart(onPickMonth) {
     tip.style.display = "block";
     const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
     const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
-    tip.style.left = Math.max(0, px + 12 + tw > pb.width ? px - tw - 12 : px + 12) + "px";
+    // Beside the point, on whichever side it fits, and never past either edge of the chart
+    tip.style.left = Math.max(0, Math.min(pb.width - tw, px + 12 + tw > pb.width ? px - tw - 12 : px + 12)) + "px";
     tip.style.top = (m.t / W * sb.width) + "px";
   };
-  // After hovering away, go back to the day kept open, if any
+  // The day kept open, if any, else nothing
   const rest = () => { const i = pinnedAt(); if (i >= 0) show(i, true); else hide(); };
   const pin = i => { pinned = rows[i].date; show(i, true); };
   const unpin = () => { pinned = null; hide(); };
@@ -134,9 +136,11 @@ export function drawChart(onPickMonth) {
   };
   rest(); // keeps a day open across redraws (a new score mode, a refresh, a resize)
 
+  // Hovering previews a day only while none is kept open: with one open, its box stays put under the mouse, so its
+  // buttons can be reached. Clicking another day moves it there.
   const hit = $("hit");
-  hit.addEventListener("pointermove", e => show(at(e), pinned === rows[at(e)].date));
-  hit.addEventListener("pointerleave", rest);
+  hit.addEventListener("pointermove", e => { if (!pinned) show(at(e), false); });
+  hit.addEventListener("pointerleave", () => { if (!pinned) hide(); });
   // Click a day to keep its details open; click it again to close them
   hit.addEventListener("click", e => { const i = at(e); if (pinned === rows[i].date) unpin(); else pin(i); });
   tip.onclick = e => {
