@@ -119,10 +119,6 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .key-scale { display: flex; align-items: center; gap: 6px; }
 .key-scale i { width: 12px; height: 12px; border-radius: 50%; }
 .key-scale .k0 { border: 1.5px solid rgba(85, 82, 75, 0.4); }
-.key-scale .k1 { background: rgba(85, 82, 75, 0.3); }
-.key-scale .k2 { background: rgba(85, 82, 75, 0.52); }
-.key-scale .k3 { background: rgba(85, 82, 75, 0.76); }
-.key-scale .k4 { background: rgb(85, 82, 75); }
 
 /* The past year, under the calendar */
 .trend { margin-top: 64px; }

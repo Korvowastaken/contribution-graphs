@@ -117,6 +117,12 @@ export function drawCalendar() {
     </div>
     <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
+
+  // The key under the calendar: each step half the left player's color and half the right's, as bright as the days
+  const tones = sides.filter(Boolean).map((u, side) => rgb(colorOf(u, side)));
+  const step = a => tones.length > 1
+    ? `linear-gradient(90deg, rgba(${tones[0]}, ${a}) 50%, rgba(${tones[1]}, ${a}) 50%)` : `rgba(${tones[0]}, ${a})`;
+  $("key-scale").innerHTML = `less <i class="k0"></i>${ALPHA.slice(1).map(a => `<i style="background: ${step(a)}"></i>`).join("")} more`;
 }
 
 // Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.
