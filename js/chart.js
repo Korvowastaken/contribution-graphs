@@ -98,11 +98,14 @@ export function drawChart(onPickMonth) {
   });
 
   svg += `<line id="xhair" y1="${m.t}" y2="${base}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
+  // A dot on each line where the pointer is: the line's height there is the 7-day average shown in the details
+  sides.forEach((_, s) => svg += `<circle class="avg-dot" r="5" fill="${colors[s]}" stroke="var(--paper)" stroke-width="2" opacity="0"/>`);
   // The whole width takes clicks and taps, so the first and last days of the year aren't on a knife edge
   svg += `<rect id="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent" style="cursor: pointer"/></svg>`;
   $("chart").innerHTML = svg;
 
   const el = $("chart").querySelector("svg"), tip = $("tooltip"), xh = $("xhair"), plot = $("chart").parentElement;
+  const dots = [...el.querySelectorAll(".avg-dot")];
   const at = e => {
     const p = el.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
     const loc = p.matrixTransform(el.getScreenCTM().inverse());
@@ -112,20 +115,28 @@ export function drawChart(onPickMonth) {
   const pinnedAt = () => rows.findIndex(r => r.date === pinned);
 
   // Hidden, the details box is taken out of the layout entirely, so a stale position can't widen the page
-  const hide = () => { tip.style.display = "none"; tip.classList.remove("pinned"); xh.setAttribute("opacity", 0); };
-  // A day's details: on hover a preview, once clicked they stay open (with buttons) until closed
+  const hide = () => {
+    tip.style.display = "none"; tip.classList.remove("pinned");
+    xh.setAttribute("opacity", 0); dots.forEach(d => d.setAttribute("opacity", 0));
+  };
+  // A day's details: on hover a preview, once clicked they stay open (with buttons) until closed. They give both
+  // that day's own number and the line's value there (the 7-day average, or in days mode the count of the last 7),
+  // so the line's height and the day's number don't seem to disagree.
   const show = (i, pin) => {
     const cx = x(i);
     xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
-    // That day's own numbers, as on the original chart
-    const day = s => {
+    dots.forEach((d, s) => { d.setAttribute("cx", cx); d.setAttribute("cy", y(vals[i][s])); d.setAttribute("opacity", 1); });
+    const avg = v => (Math.round(v * 10) / 10).toLocaleString("en-US");
+    const thatDay = s => {
       const c = rows[i].counts[idx[s]];
-      if (days) return `${c ? "active" : rows[i].date === localToday() ? "nothing yet" : "nothing"} · ${vals[i][s]} of the last 7 days`;
-      return `${n(metric.of(c))} ${metric.unit === "pts" ? (metric.of(c) === 1 ? "pt" : "pts") : c === 1 ? "contribution" : "contributions"}`;
+      return days ? (c ? "active" : rows[i].date === localToday() ? "not yet" : "no") : n(metric.of(c));
     };
+    const heads = days ? ["That day", "Of last 7"] : ["That day", "7-day avg"];
     tip.innerHTML = `<div class="tip-head"><span>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</span>` +
         (pin ? `<button type="button" class="tip-close" aria-label="Close these details">×</button>` : "") + `</div>` +
-      sides.map((u, s) => `<div class="row"><i style="background:${colors[s]}"></i>${u.name}: ${day(s)}</div>`).join("") +
+      `<div class="tip-grid"><span></span><span class="tip-col">${heads[0]}</span><span class="tip-col">${heads[1]}</span>` +
+      sides.map((u, s) => `<span class="tip-name"><i style="background:${colors[s]}"></i>${u.name}</span><span class="tip-num">${thatDay(s)}</span><span class="tip-num">${days ? vals[i][s] : avg(vals[i][s])}</span>`).join("") +
+      `</div><div class="tip-unit">${days ? "days with any contribution" : metric.unit === "pts" ? "points" : "contributions"}</div>` +
       (pin ? `<button type="button" class="tip-open">Show in calendar ↑</button>` : "");
     tip.classList.toggle("pinned", !!pin);
     tip.style.display = "block";

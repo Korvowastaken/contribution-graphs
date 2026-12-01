@@ -149,6 +149,12 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 }
 .tooltip .row { display: flex; align-items: center; gap: 8px; }
 .tooltip .tip-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* Each player's number that day, and the line's value there, in two aligned columns */
+.tooltip .tip-grid { display: grid; grid-template-columns: auto auto auto; gap: 3px 16px; margin-top: 6px; align-items: center; }
+.tooltip .tip-col { font-size: 10px; color: var(--ink); text-align: right; }
+.tooltip .tip-name { display: flex; align-items: center; gap: 8px; }
+.tooltip .tip-num { text-align: right; font-variant-numeric: tabular-nums; font-style: normal; font-weight: 600; }
+.tooltip .tip-unit { margin-top: 4px; font-size: 10px; color: var(--ink); text-transform: none; letter-spacing: 0.05em; }
 /* Kept open by a click: it takes clicks itself, for its buttons */
 .tooltip.pinned { pointer-events: auto; border-width: 2px; box-shadow: 3px 3px 0 rgba(70, 67, 61, 0.25); }
 .tooltip button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--ink-strong); background: none; border: 0; cursor: pointer; }
