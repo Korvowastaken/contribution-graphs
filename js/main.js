@@ -2,8 +2,8 @@
 // every 5 minutes. Each part of the page lives in its own module; there's no build step, so the browser loads
 // these files as they are.
 import { REFRESH_MS } from "./config.js";
-import { METRICS } from "./stats.js";
 import { state, setMetric } from "./state.js";
+import { initMetricMenu, showMetric } from "./metric-menu.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning, goToMonth } from "./calendar.js";
 import { drawChart } from "./chart.js";
@@ -38,19 +38,14 @@ async function refresh() {
   render();
 }
 
-// Score by: Contributions / Points / Days, with a line under the switch saying how the chosen one works
-const metricButtons = document.querySelectorAll(".metric button");
-const showMetric = () => {
-  metricButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.metric === state.metric));
-  $("metric-note").textContent = METRICS[state.metric].note;
-};
-metricButtons.forEach(b => b.addEventListener("click", () => {
-  setMetric(b.dataset.metric);
+// Score by: Contributions / Points / Days, picked from the menu at the top right
+initMetricMenu(m => {
+  setMetric(m);
   showMetric();
   if (!state.data) return;
   if (!isTurning()) drawCalendar();
   chart();
-}));
+});
 showMetric();
 
 initCalendar(chart);

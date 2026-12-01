@@ -17,15 +17,30 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; font-size: 13px; color: var(--ink); }
 .top h1 { margin: 0; font: inherit; }
 
-/* Score by: Points / Contributions / Days */
-.metric { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
-.metric button {
-  font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--faint); cursor: pointer;
-  background: none; border: 0; border-bottom: 2px solid transparent; padding: 0; min-height: 44px;
+/* Score by: a button that opens a card listing Contributions / Points / Days, in the same paper-and-ink as the rest */
+.metric { position: relative; display: flex; align-items: center; gap: 12px; }
+.metric-btn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 2px; cursor: pointer;
+  font: inherit; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--ink-strong);
+  background: none; border: 0; border-bottom: 2px solid var(--ink-strong);
 }
-.metric button:hover { color: var(--ink); }
-.metric button[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
-.metric button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.metric-btn .caret { flex: none; transition: transform 150ms; }
+.metric-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.metric-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.metric-list {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 10; min-width: 360px; margin: 0; padding: 6px 0; list-style: none;
+  background: var(--paper); border: 2px solid var(--ink-strong); box-shadow: 4px 4px 0 rgba(70, 67, 61, 0.25); outline: none;
+  animation: metric-drop 140ms ease-out;
+}
+@keyframes metric-drop { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .metric-list { animation: none; } .metric-btn .caret { transition: none; } }
+.metric-list li { display: grid; grid-template-columns: 16px 1fr; gap: 2px 10px; align-items: baseline; padding: 10px 16px; cursor: pointer; }
+.metric-list li::before { content: ""; grid-row: 1; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); justify-self: center; }
+.metric-list li[aria-selected="true"]::before { background: var(--ink-strong); border-color: var(--ink-strong); }
+.metric-list li b { grid-column: 2; font-style: normal; font-weight: 600; color: var(--ink-strong); }
+.metric-list li span { grid-column: 2; font-size: 11px; text-transform: none; letter-spacing: 0.05em; color: var(--ink); }
+.metric-list li.active { background: rgba(85, 82, 75, 0.1); }
+.metric-list:focus-visible li.active { box-shadow: inset 3px 0 0 var(--ink-strong); }
 .metric-note { margin: 2px 0 0; font-size: 12px; color: var(--ink-strong); text-transform: none; letter-spacing: 0.06em; max-width: 72em; }
 .status { margin: 6px 0 0; min-height: 1.5em; font-size: 12px; color: var(--faint); }
 
@@ -164,6 +179,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-tip { white-space: normal; width: max-content; max-width: 160px; }
   .cal-name, .cal-pick { font-size: 11px; letter-spacing: 0.06em; }
   .tooltip { white-space: normal; font-size: 11px; letter-spacing: 0.06em; }
+  .metric-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
   .tooltip .row { align-items: flex-start; }
   .tooltip i { margin-top: 3px; flex: none; }
 }
