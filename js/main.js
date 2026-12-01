@@ -38,7 +38,12 @@ function render() {
 async function refresh() {
   const result = await load();
   if (result === "failed") {
-    if (!state.data) $("chart").innerHTML = `<p class="error">Couldn't reach the contribution data. Trying again in 5 minutes.</p>`;
+    // With nothing on the page yet, say so where "Loading…" was and try again soon;
+    // once something has loaded, a failed refresh just leaves it on show
+    if (!state.data) {
+      $("lead").textContent = "Couldn't reach the contribution data. Trying again in 30 seconds.";
+      setTimeout(refresh, 30 * 1000);
+    }
     return;
   }
   if (result === "kept") return;
