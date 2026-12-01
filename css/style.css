@@ -89,22 +89,31 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-week span { font-style: normal; color: var(--faint); }
 .cal-end { height: 14px; border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 14px 14px; }
 
-/* A day: shaded by its points like GitHub's graph. Hover, tap or tab to one for the details. */
-.cal-dot { position: relative; display: block; width: 100%; max-width: 30px; aspect-ratio: 1; border-radius: 50%; outline: none; }
+/* A day: shaded by its points like GitHub's graph. Hover, tap or tab to one for the details, on both sides at once;
+   click it to select it, which rings both players' circles for that day and keeps their details showing. */
+.cal-dot {
+  position: relative; display: block; width: 100%; max-width: 30px; aspect-ratio: 1; border-radius: 50%; outline: none;
+  padding: 0; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer;
+}
 .cal-dot.none { border: 1.5px solid rgba(85, 82, 75, 0.4); }
 .cal-dot.today { border: 2px dashed var(--ink); }
-.cal-dot.later { border: 1px dotted rgba(85, 82, 75, 0.45); }
+.cal-dot.later { border: 1px dotted rgba(85, 82, 75, 0.45); cursor: default; }
 .cal-dot.blank { visibility: hidden; }
-.cal-dot:focus-visible { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink-strong); }
+.cal-dot:focus-visible, .cal-dot.tip-on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px rgba(70, 67, 61, 0.5); }
+.cal-dot.selected { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink-strong); }
 /* Not laid out at all until shown, so the hidden ones can't widen the page */
 .cal-tip {
-  display: none; position: absolute; bottom: calc(100% + 8px); z-index: 5;
+  display: none; flex-direction: column; gap: 2px; position: absolute; z-index: 5; text-align: left;
   white-space: nowrap; padding: 6px 9px; background: var(--paper); border: 1px solid var(--ink-strong);
   font-size: 12px; letter-spacing: 0.06em; color: var(--ink-strong); pointer-events: none;
 }
+.cal-tip b { font-style: normal; font-weight: 600; }
+.cal-tip.above { bottom: calc(100% + 8px); }
+.cal-tip.below { top: calc(100% + 8px); }
 .cal-tip.at-start { left: 0; }
 .cal-tip.at-end { right: 0; }
-.cal-dot:hover .cal-tip, .cal-dot:focus .cal-tip { display: block; }
+.cal-dot:hover .cal-tip, .cal-dot:focus-visible .cal-tip, .cal-dot.tip-on .cal-tip, .cal-dot.selected .cal-tip { display: flex; }
+.cal-dot.selected .cal-tip { border-width: 2px; }
 
 .key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin: 22px 0 0; font-size: 12px; color: var(--ink); }
 .key-scale { display: flex; align-items: center; gap: 6px; }

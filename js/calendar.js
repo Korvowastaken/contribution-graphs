@@ -39,12 +39,12 @@ function page(back, sides, turnClass) {
       const date = iso(day), r = state.byDate.get(date), c = r ? r.counts[idx[side]] : 0;
       if (date === today) live = true;
       if (r) { counted = true; week[side] += score(c); pts[side] += score(c); contrib[side] += c; active[side] += c ? 1 : 0; }
-      if (!c && date === today) return dot("today", `Today · nothing yet`, side);
+      if (!c && date === today) return dot("today", date, u.name, "Today", "nothing yet", side);
       if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
       const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
-      if (!c) return dot("none", `${when} · nothing`, side);
+      if (!c) return dot("none", date, u.name, when, "nothing", side);
       const p = points(c);
-      return dot("", `${when} · ${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: rgba(${rgb(colors[side])}, ${ALPHA[p]})`);
+      return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: rgba(${rgb(colors[side])}, ${ALPHA[p]})`);
     }).join(""));
 
     const [a, b] = week;
@@ -76,10 +76,11 @@ function page(back, sides, turnClass) {
     </div>` };
 }
 
-// A day you can hover, tap or tab to for its details. They open toward the middle of the page (rightward on
-// the left player's side, leftward on the right's), so they never run off the screen's edge.
-function dot(kind, tip, side, style = "") {
-  return `<span class="cal-day"><span class="cal-dot${kind ? " " + kind : ""}" tabindex="0" role="img" aria-label="${tip}"${style ? ` style="${style}"` : ""}><span class="cal-tip ${side ? "at-end" : "at-start"}" aria-hidden="true">${tip}</span></span></span>`;
+// A day: hover, tap or tab to it and its details show, on both players' sides at once; click it to keep them
+// showing (see initCalendar). The details open toward the middle of the page so they never run off the screen,
+// above the circle on the left player's side and below it on the right's, so the two pairs never cover each other.
+function dot(kind, date, name, when, detail, side, style = "") {
+  return `<span class="cal-day"><button type="button" class="cal-dot${kind ? " " + kind : ""}" data-date="${date}" aria-pressed="false" aria-label="${name}, ${when}: ${detail}"${style ? ` style="${style}"` : ""}><span class="cal-tip ${side ? "below at-end" : "above at-start"}" aria-hidden="true"><b>${when}</b><span>${detail}</span></span></button></span>`;
 }
 
 // A player's calendar tab: their name (a picker when there are more players to choose from), streak and today
@@ -115,6 +116,7 @@ export function drawCalendar() {
       ${tab(sides[1], 1)}
     </div>
     <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;
+  showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 }
 
 // Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.
@@ -139,9 +141,39 @@ export function goToMonth(to) {
   }, TURN_MS);
 }
 
+// The selected day, as a date: both players' circles for it are ringed and keep their details showing
+let selected = null;
+function showSelected() {
+  $("cal").querySelectorAll(".cal-dot[data-date]").forEach(d => {
+    const on = d.dataset.date === selected;
+    d.classList.toggle("selected", on);
+    d.setAttribute("aria-pressed", on);
+  });
+}
+const select = date => { selected = date; showSelected(); };
+
 export function initCalendar(onChange) {
   changed = onChange;
-  $("cal").addEventListener("click", e => {
+  const cal = $("cal");
+  // Hovering or tabbing to a day shows its details on both sides: the same date in the other player's column too
+  const pair = (e, on) => {
+    const d = e.target.closest(".cal-dot[data-date]");
+    if (!d || (!on && d.contains(e.relatedTarget))) return;
+    cal.querySelectorAll(`.cal-dot[data-date="${d.dataset.date}"]`).forEach(x => x.classList.toggle("tip-on", on));
+  };
+  cal.addEventListener("pointerover", e => pair(e, true));
+  cal.addEventListener("pointerout", e => pair(e, false));
+  cal.addEventListener("focusin", e => pair(e, true));
+  cal.addEventListener("focusout", e => pair(e, false));
+  // Clicking a day selects it, clicking it again lets go; so does clicking anywhere else, or Esc. Turning the page,
+  // changing the score or the players isn't letting go: the day is still selected when its month is back on show.
+  document.addEventListener("click", e => {
+    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .metric button, .cal-pick")) select(null);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) select(null); });
+  cal.addEventListener("click", e => {
+    const d = e.target.closest(".cal-dot[data-date]");
+    if (d) return select(selected === d.dataset.date ? null : d.dataset.date);
     const b = e.target.closest(".cal-nav");
     if (b && !b.disabled) goToMonth(state.monthsBack - +b.dataset.dir);
   });
