@@ -1,26 +1,28 @@
 import { state, duelPair, colorOf } from "./state.js";
 import { METRICS } from "./stats.js";
-import { $, dt, fmt } from "./util.js";
+import { $, dt, fmt, localToday } from "./util.js";
 
-// The past year under the calendar, for the two players on it: each point is that player's total for the 7 days
-// ending that day, scored the way picked at the top right. The left player is the hatched area, the right the line.
-// The month the calendar is showing is shaded; clicking the chart turns the calendar to the month clicked.
+// The past year under the calendar, for the two players on it, scored the way picked at the top right. Like the
+// original chart, the line is a 7-day daily average, so the shape stays readable over a year; in days mode it's how
+// many of the last 7 days had any contribution. Hovering shows that one day's own numbers. The left player is the
+// hatched area, the right the line. The month the calendar is showing is shaded; a click turns the calendar there.
 
 const n = v => v.toLocaleString("en-US");
 
 export function drawChart(onPickMonth) {
   const sides = duelPair().filter(Boolean);
-  const { data } = state, metric = METRICS[state.metric];
+  const { data } = state, metric = METRICS[state.metric], days = state.metric === "days";
   const rows = data.slice(-365), first = data.length - rows.length;
   const idx = sides.map(u => state.players.indexOf(u));
   const colors = sides.map((u, side) => colorOf(u, side));
-  // Each day's value: the 7 days ending on it, reaching back before the year where there's data
+  // Each day's point: the 7 days ending on it (reaching back before the year where there's data), averaged,
+  // or in days mode counted
   const vals = rows.map((_, i) => idx.map(s => {
-    let sum = 0;
-    for (let j = Math.max(0, first + i - 6); j <= first + i; j++) sum += metric.of(data[j].counts[s]);
-    return sum;
+    let sum = 0, k = 0;
+    for (let j = Math.max(0, first + i - 6); j <= first + i; j++) { sum += metric.of(data[j].counts[s]); k++; }
+    return days ? sum : sum / k;
   }));
-  $("trend-title").textContent = `Past year · ${metric.unit} per week`;
+  $("trend-title").textContent = `Past year · ${metric.chart}`;
 
   const W = Math.max(320, $("chart").clientWidth || 980);
   const small = W < 600;
@@ -40,7 +42,7 @@ export function drawChart(onPickMonth) {
   const base = m.t + ih;
   const path = s => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[s]).toFixed(1)}`).join("");
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${metric.unit} per week over the past year, ${sides[0].name} as a hatched area${sides[1] ? ` and ${sides[1].name} as a line` : ""}">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Past year, ${metric.chart}: ${sides[0].name} as a hatched area${sides[1] ? ` and ${sides[1].name} as a line` : ""}">`;
   svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <line x1="0" y1="0" x2="0" y2="9" stroke="${colors[0]}" stroke-opacity="0.35" stroke-width="1"/></pattern></defs>`;
 
@@ -97,8 +99,14 @@ export function drawChart(onPickMonth) {
   const show = e => {
     const i = at(e), cx = x(i);
     xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
-    tip.innerHTML = `<div>Week to ${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
-      sides.map((u, s) => `<div class="row"><i style="background:${colors[s]}"></i>${u.name}: ${n(vals[i][s])} ${metric.unit}</div>`).join("");
+    // That day's own numbers, as on the original chart
+    const day = s => {
+      const c = rows[i].counts[idx[s]];
+      if (days) return `${c ? "active" : rows[i].date === localToday() ? "nothing yet" : "nothing"} · ${vals[i][s]} of the last 7 days`;
+      return `${n(metric.of(c))} ${metric.unit === "pts" ? (metric.of(c) === 1 ? "pt" : "pts") : c === 1 ? "contribution" : "contributions"}`;
+    };
+    tip.innerHTML = `<div>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
+      sides.map((u, s) => `<div class="row"><i style="background:${colors[s]}"></i>${u.name}: ${day(s)}</div>`).join("");
     tip.style.display = "block";
     const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
     const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
