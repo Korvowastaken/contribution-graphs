@@ -2,7 +2,7 @@ import { state, duelPair, setDuel, colorOf } from "./state.js";
 import { points, streaks, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
 
-// The commit calendar: one month per page, two players side by side. Each day is a circle shaded by its points
+// The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
 // shows their streak and today's count. ‹ and › turn the page like a wall calendar. Scores are kept the way
 // picked at the top right (state.metric); the shading stays the same whichever it is.
