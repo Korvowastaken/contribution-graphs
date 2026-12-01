@@ -34,7 +34,9 @@ h2 { margin-top: 72px; }
 .card .rank { color: var(--faint); }
 .card .name { word-break: break-all; }
 .card .total { font-size: 40px; line-height: 1.15; letter-spacing: 0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
-.card .gap { font-size: 11px; color: var(--faint); }
+.card .total small { font-size: 12px; letter-spacing: 0.12em; margin-left: 8px; color: var(--faint); }
+.card .gap { font-size: 11px; color: var(--faint); min-height: 1.5em; }
+.card > .won { align-self: flex-start; margin-top: 6px; padding: 0 5px; border: 1px solid var(--ink); font-size: 9px; }
 .card .stats { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(85, 82, 75, 0.25); font-size: 11px; letter-spacing: 0.08em; }
 .card .stat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 2px 0; }
 .card .stat span:first-child { color: var(--faint); }

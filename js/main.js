@@ -25,8 +25,8 @@ function render() {
   $("next").disabled = p.offset === 0;
   $("prev").setAttribute("aria-label", `Earlier ${p.kind}`);
   $("next").setAttribute("aria-label", `Later ${p.kind}`);
-  $("lead").textContent = `Contributions ${p.phrase}` +
-    (p.kind === "year" ? ", the chart drawn as a 7-day average." : ".") +
+  $("lead").textContent = `Standings ${p.phrase}.` +
+    (p.kind === "year" ? " The chart shows contributions as a 7-day average." : "") +
     (state.missing.length ? ` Couldn't load ${list(state.missing)}.` : "");
   $("weekdays-title").textContent = p.kind === "week" ? "Contributions by day of the week" : "Average contributions by day of the week";
   drawToday();

@@ -1,6 +1,13 @@
 import { state } from "./state.js";
 import { localToday } from "./util.js";
 
+// A day's points: 1 for any contribution, 2 from 2, 3 from 5, and at most 4 from 10 up. The cap means
+// showing up every day of a week (7 points or more) beats one huge day (4), so spamming commits doesn't pay.
+export const points = c => c >= 10 ? 4 : c >= 5 ? 3 : c >= 2 ? 2 : c >= 1 ? 1 : 0;
+
+// Each player's points over some days
+export const pointsIn = rows => state.players.map((_, s) => rows.reduce((a, r) => a + points(r.counts[s]), 0));
+
 // Days in a row with at least one contribution, over everything loaded (the past year), whatever range is shown.
 // Today, in the viewer's own time zone, doesn't break a streak while it's still going: an empty today is skipped.
 export function streaks(s) {
