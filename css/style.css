@@ -122,8 +122,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 136px minmax(0, 1fr); align-content: start; perspective: 1800px; }
 .cal-side { display: grid; grid-template-rows: subgrid; background: var(--paper); }
 
-/* Turning a month turns only the two pages: each lifts up over its binding (later) or the earlier one drops down
-   onto it (earlier), while both sit in the same place. The middle doesn't move; its new month fades in.
+/* Turning a month turns only the two pages, hinged on the band's bottom edge: each lifts up over it (later) or the
+   earlier one drops down from it (earlier), while both sit in the same place. The band and the middle don't move;
+   the middle's new month fades in.
    For smoothness everything that moves is a transform or an opacity, which the browser animates without redrawing:
    the turning page darkens as it tips away from the light (an overlay, not a filter), and casts a shadow on the page
    beneath that fades as it lifts away (or grows as it comes down). The sheet's height glides when the number of
@@ -159,8 +160,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-up { visibility: hidden; }
 }
 
-/* The dark band: each page's part holds its arrow at the outer edge; the middle part names the month. The name
-   may be wider than the middle column (on a phone), so it sits above the pages and spills onto their band. */
+/* The dark band across the top of the sheet stays put while pages turn under it: an arrow at each outer edge, the
+   month's name in the middle. The name may be wider than the middle column (on a phone), so it sits on top and
+   spills onto the band either side. */
 .cal-band-side { display: flex; align-items: center; padding: 4px 6px; background: var(--ink-strong); }
 .cal-band-side.right { justify-content: flex-end; }
 .cal-band-mid {

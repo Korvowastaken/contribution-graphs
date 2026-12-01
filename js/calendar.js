@@ -21,8 +21,8 @@ const monthStart = back => { const now = new Date(); return new Date(now.getFull
 // An earlier month is there to turn to while it still overlaps the loaded year
 const canGoBack = back => { const f = monthStart(back); return iso(new Date(f.getFullYear(), f.getMonth(), 0)) >= state.data[0].date; };
 
-// One month, in the three parts the calendar is made of: each player's page (their part of the dark band with its
-// arrow, a row of days per week, the bottom edge), and the middle (the month's name and each week's score).
+// One month, in the parts the calendar is made of: each player's page (a row of days per week and the bottom edge),
+// the middle (the month's name and each week's score), and the arrows that sit on the dark band either side.
 // Also each side's score for the month.
 function page(back, sides) {
   const first = monthStart(back), y = first.getFullYear(), m = first.getMonth();
@@ -70,7 +70,8 @@ function page(back, sides) {
     back, pts, weeks, rows: weeks.length,
     short: first.toLocaleDateString("en-US", { month: "short" }),
     middle: extra => `<div class="cal-band-mid${extra}" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
-    side: s => `<div class="cal-band-side${s ? " right" : ""}">${arrow(s)}</div>${dayRows[s].join("")}<div class="cal-end"></div>`,
+    band: s => `<div class="cal-band-side${s ? " right" : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1">${arrow(s)}</div>`,
+    side: s => `${dayRows[s].join("")}<div class="cal-end"></div>`,
   };
 }
 
@@ -99,9 +100,10 @@ function tab(u, side) {
 }
 
 // The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
-// and the middle with the month's name and the week scores. Each page spans all its rows and lines its own rows up
-// with the sheet's (a subgrid), so the days and the week scores stay level. Turning a page turns only the two
-// sides; the middle stays put and fades in the month being turned to straight away.
+// the middle with the week scores, and across the top the dark band (the arrows either side, the month's name in the
+// middle). Each page spans its rows under the band and lines them up with the sheet's (a subgrid), so the days and
+// the week scores stay level. Turning a month turns only the two pages, hinged on the band's bottom edge like a wall
+// calendar's binding; the band and the middle stay put, and the middle fades in the month being turned to.
 let lastShown = null; // the month the middle showed last time, so it only fades in when it changes
 export function drawCalendar() {
   const sides = duelPair(), back = state.monthsBack;
@@ -116,7 +118,7 @@ export function drawCalendar() {
   lastShown = shown.back;
   const tall = Math.max(...pages.map(p => p.rows));
   const sidePages = s => pages.map(p =>
-    `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1 / span ${p.rows + 2}">${p.side(s)}</div>`).join("");
+    `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 2 / span ${p.rows + 1}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
@@ -126,8 +128,9 @@ export function drawCalendar() {
       ${tab(sides[1], 1)}
     </div>
     <div class="cal-sheet${turning ? (turning.to < turning.from ? " turning-up" : " turning-down") : ""}" style="grid-template-rows: auto repeat(${tall}, auto) auto">
+      ${shown.band(0)}${shown.middle(fade)}${shown.band(1)}
       ${sidePages(0)}
-      ${shown.middle(fade)}${shown.weeks.map((w, k) => w(k + 2, fade)).join("")}
+      ${shown.weeks.map((w, k) => w(k + 2, fade)).join("")}
       ${sidePages(1)}
     </div>`;
   glideHeight($("cal").querySelector(".cal-sheet"), before);
