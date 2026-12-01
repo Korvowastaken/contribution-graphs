@@ -6,7 +6,7 @@ import { localToday } from "./util.js";
 export const points = c => c >= 10 ? 4 : c >= 5 ? 3 : c >= 2 ? 2 : c >= 1 ? 1 : 0;
 
 // The ways to keep score, picked at the top right of the page: what a day with c contributions is worth,
-// the line shown under the switch to say how it works, and how the past-year chart under the calendar reads it
+// the line shown under the Score by menu to say how it works, and how this year's chart under the calendar reads it
 // (a daily average over 7 days, or for days, how many of the last 7 had any contribution)
 export const METRICS = {
   contributions: { unit: "contributions", short: "contrib.", of: c => c, chart: "contributions a day, 7-day average",
