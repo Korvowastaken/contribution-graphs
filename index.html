@@ -26,6 +26,21 @@
     </div>
   </header>
   <p class="metric-note" id="metric-note" aria-live="polite"></p>
+
+  <div class="players">
+    <span class="players-label">Players</span>
+    <span class="player-chips" id="player-chips"></span>
+    <button type="button" class="add-btn" id="add-btn" aria-expanded="false" aria-controls="add-form">+ Add player</button>
+  </div>
+  <form class="add-form" id="add-form" hidden>
+    <label for="add-name">GitHub username</label>
+    <input id="add-name" name="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required />
+    <button type="submit">Add</button>
+    <button type="button" id="add-cancel">Cancel</button>
+    <p class="add-msg" id="add-msg" role="status"></p>
+    <p class="add-hint">Players added here are kept in this page's link, so share the link to share the group. To add someone for everyone, put them in js/config.js.</p>
+  </form>
+
   <p class="status" id="status" role="status">Loading…</p>
 
   <section class="cal" id="cal" aria-label="Contribution calendar"></section>

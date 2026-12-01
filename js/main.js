@@ -1,15 +1,16 @@
-// Wires the page together: loads the data, draws the calendar and the past-year chart under it, and refreshes
-// every 5 minutes. Each part of the page lives in its own module; there's no build step, so the browser loads
-// these files as they are.
+// Wires the page together: loads the data, draws the players bar, the calendar and this year's chart under it,
+// and refreshes every 5 minutes. Each part of the page lives in its own module; there's no build step, so the
+// browser loads these files as they are.
 import { REFRESH_MS } from "./config.js";
 import { state, setMetric } from "./state.js";
 import { initMetricMenu, showMetric } from "./metric-menu.js";
+import { initPlayers, drawPlayers } from "./players.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning, goToMonth } from "./calendar.js";
 import { drawChart } from "./chart.js";
 import { $, fmt, list, localToday } from "./util.js";
 
-// The chart follows the calendar: its shading marks the calendar's month, and a click on it turns the calendar
+// The chart follows the calendar: its shading marks the calendar's month, and its "Show in calendar" turns it
 const chart = () => drawChart(goToMonth);
 
 function render() {
@@ -17,6 +18,7 @@ function render() {
   $("date").textContent = `${fmt(today, { weekday: "short" })} ${fmt(today)}`;
   $("who").textContent = list(state.players.map(u => u.name));
   $("status").textContent = state.missing.length ? `Couldn't load ${list(state.missing)}.` : "";
+  drawPlayers();
   // A page turn in progress redraws when it finishes, with whatever data is newest then
   if (!isTurning()) drawCalendar();
   chart();
@@ -48,6 +50,8 @@ initMetricMenu(m => {
 });
 showMetric();
 
+initPlayers();
+drawPlayers();
 initCalendar(chart);
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.data && chart(), 150); });
 refresh();
