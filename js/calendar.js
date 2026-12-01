@@ -21,14 +21,16 @@ const monthStart = back => { const now = new Date(); return new Date(now.getFull
 // An earlier month is there to turn to while it still overlaps the loaded year
 const canGoBack = back => { const f = monthStart(back); return iso(new Date(f.getFullYear(), f.getMonth(), 0)) >= state.data[0].date; };
 
-// One month's page. Returns its markup and each side's score for the month.
-function page(back, sides, turnClass) {
+// One month, in the three parts the calendar is made of: each player's page (their part of the dark band with its
+// arrow, a row of days per week, the bottom edge), and the middle (the month's name and each week's score).
+// Also each side's score for the month.
+function page(back, sides) {
   const first = monthStart(back), y = first.getFullYear(), m = first.getMonth();
   const last = new Date(y, m + 1, 0), today = localToday(), score = METRICS[state.metric].of;
   const idx = sides.map(u => u && state.players.indexOf(u));
   const colors = sides.map((u, side) => u && colorOf(u, side));
   const pts = [0, 0], contrib = [0, 0], active = [0, 0];
-  let rows = "";
+  const dayRows = [[], []], weeks = [];
 
   for (let mon = new Date(y, m, 1 - (first.getDay() + 6) % 7); mon <= last; mon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7)) {
     const days = Array.from({ length: 7 }, (_, k) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + k));
@@ -51,29 +53,25 @@ function page(back, sides, turnClass) {
     const shown = !counted ? `<span>·</span>`
       : !sides[1] ? `<b>${n(a)}</b>`
       : `${a >= b ? `<b>${n(a)}</b>` : `<span>${n(a)}</span>`} <span>–</span> ${b >= a ? `<b>${n(b)}</b>` : `<span>${n(b)}</span>`}`;
-    const won = counted && !live && sides[1] && a !== b ? ` style="box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}"` : "";
+    const won = counted && !live && sides[1] && a !== b ? `; box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}` : "";
     const long = (n(a) + n(b)).length > 5 ? " long" : ""; // big contribution counts get smaller type to fit
-    rows += `<div class="cal-grid">
-      <div class="cal-days">${cells[0]}</div>
-      <div class="cal-week${live ? " live" : ""}${long}"${won}>${shown}</div>
-      <div class="cal-days">${cells[1]}</div>
-    </div>`;
+    cells.forEach((c, side) => dayRows[side].push(`<div class="cal-days">${c}</div>`));
+    weeks.push(row => `<div class="cal-week${live ? " live" : ""}${long}" style="grid-column: 2; grid-row: ${row}${won}">${shown}</div>`);
   }
 
   const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   // Under the month's name, the count the score isn't already showing
   const [what, tally] = state.metric === "contributions" ? ["active days", active] : ["contributions", contrib];
   const totals = sides[1] ? `${n(tally[0])} – ${n(tally[1])} ${what}` : `${n(tally[0])} ${what}`;
-  return { pts, short: first.toLocaleDateString("en-US", { month: "short" }), html: `
-    <div class="cal-page${turnClass ? " " + turnClass : ""}">
-      <div class="cal-band">
-        <button type="button" class="cal-nav" data-dir="-1" aria-label="Earlier month"${canGoBack(back) ? "" : " disabled"}>‹</button>
-        <span class="title"><b>${title}</b><span>${totals}</span></span>
-        <button type="button" class="cal-nav" data-dir="1" aria-label="Later month"${back > 0 ? "" : " disabled"}>›</button>
-      </div>
-      ${rows}
-      <div class="cal-grid"><div class="cal-end"></div><span></span><div class="cal-end"></div></div>
-    </div>` };
+  const arrow = side => side
+    ? `<button type="button" class="cal-nav" data-dir="1" aria-label="Later month"${back > 0 ? "" : " disabled"}>›</button>`
+    : `<button type="button" class="cal-nav" data-dir="-1" aria-label="Earlier month"${canGoBack(back) ? "" : " disabled"}>‹</button>`;
+  return {
+    back, pts, weeks, rows: weeks.length,
+    short: first.toLocaleDateString("en-US", { month: "short" }),
+    middle: `<div class="cal-band-mid" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
+    side: s => `<div class="cal-band-side${s ? " right" : ""}">${arrow(s)}</div>${dayRows[s].join("")}<div class="cal-end"></div>`,
+  };
 }
 
 // A day: hover, tap or tab to it and its details show, on both players' sides at once; click it to keep them
@@ -100,14 +98,21 @@ function tab(u, side) {
     </div>${letters}</div>`;
 }
 
+// The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
+// and the middle with the month's name and the week scores. Each page spans all its rows and lines its own rows up
+// with the sheet's (a subgrid), so the days and the week scores stay level. Turning a page turns only the two
+// sides; the middle stays put and shows the month being turned to straight away.
 export function drawCalendar() {
   const sides = duelPair(), back = state.monthsBack;
-  let pages;
-  if (!turning) pages = [page(back, sides, "")];
-  // Later: this month's page lifts away over the binding. Earlier: the earlier page drops down onto it.
-  else if (turning.to < turning.from) pages = [page(turning.to, sides, ""), page(turning.from, sides, "cal-up")];
-  else pages = [page(turning.from, sides, ""), page(turning.to, sides, "cal-down")];
-  const shown = pages.find((_, k) => !turning || (turning.to < turning.from ? k === 0 : k === 1));
+  // Later: each side's page lifts away over the binding. Earlier: the earlier page drops down onto it.
+  const layers = !turning ? [[back, ""]]
+    : turning.to < turning.from ? [[turning.to, ""], [turning.from, "cal-up"]]
+    : [[turning.from, ""], [turning.to, "cal-down"]];
+  const pages = layers.map(([b, cls]) => ({ ...page(b, sides), cls }));
+  const shown = pages.find(p => p.back === (turning ? turning.to : back));
+  const tall = Math.max(...pages.map(p => p.rows));
+  const sidePages = s => pages.map(p =>
+    `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1 / span ${p.rows + 2}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
   $("cal").innerHTML = `
     <div class="cal-grid">
@@ -115,7 +120,11 @@ export function drawCalendar() {
       <div class="cal-score"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
       ${tab(sides[1], 1)}
     </div>
-    <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;
+    <div class="cal-sheet" style="grid-template-rows: auto repeat(${tall}, auto) auto">
+      ${sidePages(0)}
+      ${shown.middle}${shown.weeks.map((w, k) => w(k + 2)).join("")}
+      ${sidePages(1)}
+    </div>`;
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 
   // The key under the calendar: each step half the left player's color and half the right's, as bright as the days

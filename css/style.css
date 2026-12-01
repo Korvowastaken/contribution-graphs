@@ -116,10 +116,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-score span { font-size: 11px; line-height: 1.3; color: var(--ink); text-align: center; }
 .cal-score .unit-short { display: none; }
 
-/* A month is one page. Turning to another lifts this page up over the binding (later) or drops the
-   other one down onto it (earlier); both pages sit in the same grid cell while that happens. */
-.cal-stage { display: grid; perspective: 1800px; }
-.cal-page { grid-area: 1 / 1; background: var(--paper); }
+/* The sheet: each player's page on either side, the month's name and the week scores in the middle (see
+   drawCalendar). The pages line their rows up with the sheet's through subgrid, so days and scores stay level.
+   No gap between the columns, so the dark band runs unbroken across all three. */
+.cal-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 136px minmax(0, 1fr); perspective: 1800px; }
+.cal-side { display: grid; grid-template-rows: subgrid; background: var(--paper); }
+
+/* Turning a month turns only the two pages: each lifts up over its binding (later) or the earlier one drops down
+   onto it (earlier), while both sit in the same place. The middle doesn't move. */
 .cal-up, .cal-down { transform-origin: 50% 0; z-index: 2; backface-visibility: hidden; animation: 620ms cubic-bezier(0.45, 0, 0.2, 1) forwards; }
 .cal-up { animation-name: cal-up; }
 .cal-down { animation-name: cal-down; }
@@ -127,17 +131,23 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 @keyframes cal-down { from { transform: rotateX(100deg); filter: brightness(0.8); } to { transform: rotateX(0deg); filter: brightness(1); } }
 @media (prefers-reduced-motion: reduce) { .cal-up, .cal-down { animation: none; } .cal-up { visibility: hidden; } }
 
-.cal-band { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; background: var(--ink-strong); color: var(--paper); font-size: 11px; }
-.cal-band .title { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.cal-band .title b { font-style: normal; font-weight: 600; letter-spacing: 0.24em; }
-.cal-band .title span { font-size: 11px; }
+/* The dark band: each page's part holds its arrow at the outer edge; the middle part names the month. The name
+   may be wider than the middle column (on a phone), so it sits above the pages and spills onto their band. */
+.cal-band-side { display: flex; align-items: center; padding: 4px 6px; background: var(--ink-strong); }
+.cal-band-side.right { justify-content: flex-end; }
+.cal-band-mid {
+  position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 0; background: var(--ink-strong); color: var(--paper); font-size: 11px; text-align: center; white-space: nowrap;
+}
+.cal-band-mid b { font-style: normal; font-weight: 600; letter-spacing: 0.24em; }
+.cal-band-mid span { font-size: 11px; }
 .cal-nav { font: inherit; font-size: 20px; line-height: 1; color: var(--paper); background: none; border: 0; padding: 6px 12px; min-width: 44px; min-height: 36px; cursor: pointer; }
 .cal-nav:disabled { opacity: 0.3; cursor: default; }
 .cal-nav:focus-visible { outline: 2px solid var(--paper); outline-offset: -2px; }
 
 .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
 .cal-day { display: flex; justify-content: center; }
-.cal-week { display: flex; align-items: center; justify-content: center; font-size: 17px; letter-spacing: 0; }
+.cal-week { display: flex; align-items: center; justify-content: center; margin: 0 12px; font-size: 17px; letter-spacing: 0; }
 .cal-week.live { border: 1px dashed var(--ink); }
 .cal-week.long { font-size: 14px; }
 .cal-week b { font-style: normal; font-weight: 600; color: var(--ink-strong); }
@@ -210,6 +220,8 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 @media (max-width: 600px) {
   main { padding: 28px 12px 48px; }
   .cal-grid { grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); column-gap: 6px; }
+  .cal-sheet { grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr); }
+  .cal-week { margin: 0 6px; }
   .cal-days { gap: 3px; padding: 8px 5px; }
   .cal-letters { padding: 8px 5px; }
   .cal-tab { padding: 14px 8px 8px; }
