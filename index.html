@@ -12,8 +12,13 @@
 <body>
 <main>
   <header class="top">
-    <h1>Commit calendar</h1>
-    <span id="date"></span>
+    <h1>Commit calendar · <span id="date"></span></h1>
+    <div class="metric" role="group" aria-label="Keep score by">
+      <span>Score by</span>
+      <button type="button" data-metric="points" aria-pressed="true">Points</button>
+      <button type="button" data-metric="contributions" aria-pressed="false">Contributions</button>
+      <button type="button" data-metric="days" aria-pressed="false">Days</button>
+    </div>
   </header>
   <p class="status" id="status" role="status">Loading…</p>
 
@@ -24,7 +29,7 @@
     <span class="key-scale" aria-hidden="true">less <i class="k0"></i><i class="k1"></i><i class="k2"></i><i class="k3"></i><i class="k4"></i> more</span>
   </p>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day. Points: a day with any contribution scores 1, with 2 or more 2, with 5 or more 3, and with 10 or more 4, so showing up every day beats one big day. A streak is days in a row with at least one contribution; today doesn't break it until it's over. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by its points: a day with any contribution scores 1, with 2 or more 2, with 5 or more 3, and with 10 or more 4, so showing up every day beats one big day. Scores can also count raw contributions, or days with at least one. A streak is days in a row with at least one contribution; today doesn't break it until it's over. <span id="stamp"></span></p>
 </main>
 
 <script type="module" src="js/main.js"></script>

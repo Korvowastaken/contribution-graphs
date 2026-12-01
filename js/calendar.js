@@ -1,10 +1,11 @@
 import { state, duelPair, setDuel, colorOf } from "./state.js";
-import { points, streaks } from "./stats.js";
+import { points, streaks, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
 
 // The commit calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
-// shows their streak and today's count. ‹ and › turn the page like a wall calendar.
+// shows their streak and today's count. ‹ and › turn the page like a wall calendar. Scores are kept the way
+// picked at the top right (state.metric); the shading stays the same whichever it is.
 
 const ALPHA = [0, 0.3, 0.52, 0.76, 1];
 const TURN_MS = 640;
@@ -20,13 +21,13 @@ const monthStart = back => { const now = new Date(); return new Date(now.getFull
 // An earlier month is there to turn to while it still overlaps the loaded year
 const canGoBack = back => { const f = monthStart(back); return iso(new Date(f.getFullYear(), f.getMonth(), 0)) >= state.data[0].date; };
 
-// One month's page. Returns its markup and each side's points for the month.
+// One month's page. Returns its markup and each side's score for the month.
 function page(back, sides, turnClass) {
   const first = monthStart(back), y = first.getFullYear(), m = first.getMonth();
-  const last = new Date(y, m + 1, 0), today = localToday();
+  const last = new Date(y, m + 1, 0), today = localToday(), score = METRICS[state.metric].of;
   const idx = sides.map(u => u && state.players.indexOf(u));
   const colors = sides.map((u, side) => u && colorOf(u, side));
-  const pts = [0, 0], contrib = [0, 0];
+  const pts = [0, 0], contrib = [0, 0], active = [0, 0];
   let rows = "";
 
   for (let mon = new Date(y, m, 1 - (first.getDay() + 6) % 7); mon <= last; mon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7)) {
@@ -37,7 +38,7 @@ function page(back, sides, turnClass) {
       if (day.getMonth() !== m || !u) return BLANK;
       const date = iso(day), r = state.byDate.get(date), c = r ? r.counts[idx[side]] : 0;
       if (date === today) live = true;
-      if (r) { counted = true; week[side] += points(c); pts[side] += points(c); contrib[side] += c; }
+      if (r) { counted = true; week[side] += score(c); pts[side] += score(c); contrib[side] += c; active[side] += c ? 1 : 0; }
       if (!c && date === today) return dot("today", `Today · nothing yet`, side);
       if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
       const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
@@ -47,19 +48,22 @@ function page(back, sides, turnClass) {
     }).join(""));
 
     const [a, b] = week;
-    const score = !counted ? `<span>·</span>`
-      : !sides[1] ? `<b>${a}</b>`
-      : `${a >= b ? `<b>${a}</b>` : `<span>${a}</span>`} <span>–</span> ${b >= a ? `<b>${b}</b>` : `<span>${b}</span>`}`;
+    const shown = !counted ? `<span>·</span>`
+      : !sides[1] ? `<b>${n(a)}</b>`
+      : `${a >= b ? `<b>${n(a)}</b>` : `<span>${n(a)}</span>`} <span>–</span> ${b >= a ? `<b>${n(b)}</b>` : `<span>${n(b)}</span>`}`;
     const won = counted && !live && sides[1] && a !== b ? ` style="box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}"` : "";
+    const long = (n(a) + n(b)).length > 5 ? " long" : ""; // big contribution counts get smaller type to fit
     rows += `<div class="cal-grid">
       <div class="cal-days">${cells[0]}</div>
-      <div class="cal-week${live ? " live" : ""}"${won}>${score}</div>
+      <div class="cal-week${live ? " live" : ""}${long}"${won}>${shown}</div>
       <div class="cal-days">${cells[1]}</div>
     </div>`;
   }
 
   const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  const totals = sides[1] ? `${n(contrib[0])} – ${n(contrib[1])} contributions` : plural(contrib[0], "contribution");
+  // Under the month's name, the count the score isn't already showing
+  const [what, tally] = state.metric === "contributions" ? ["active days", active] : ["contributions", contrib];
+  const totals = sides[1] ? `${n(tally[0])} – ${n(tally[1])} ${what}` : `${n(tally[0])} ${what}`;
   return { pts, short: first.toLocaleDateString("en-US", { month: "short" }), html: `
     <div class="cal-page${turnClass ? " " + turnClass : ""}">
       <div class="cal-band">
@@ -104,11 +108,11 @@ export function drawCalendar() {
   else if (turning.to < turning.from) pages = [page(turning.to, sides, ""), page(turning.from, sides, "cal-up")];
   else pages = [page(turning.from, sides, ""), page(turning.to, sides, "cal-down")];
   const shown = pages.find((_, k) => !turning || (turning.to < turning.from ? k === 0 : k === 1));
-  const score = sides[1] ? `${shown.pts[0]}–${shown.pts[1]}` : shown.pts[0];
+  const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
   $("cal").innerHTML = `
     <div class="cal-grid">
       ${tab(sides[0], 0)}
-      <div class="cal-score"><b>${score}</b><span>pts · ${shown.short}</span></div>
+      <div class="cal-score"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
       ${tab(sides[1], 1)}
     </div>
     <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;

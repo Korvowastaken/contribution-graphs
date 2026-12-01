@@ -18,10 +18,17 @@ export const state = {
   byDate: new Map(),
   monthsBack: 0,    // the month on show: 0 is the current one
   duel: [],         // the names on the left and right of the calendar
+  metric: "points", // how to keep score: "points", "contributions" or "days" (see METRICS in stats.js)
 };
 
-// The two players in the duel are remembered for next time
+// The two players in the duel and the way of keeping score are remembered for next time
 try { state.duel = JSON.parse(localStorage.getItem("duel")) || []; } catch (e) {}
+try { const m = localStorage.getItem("metric"); if (["points", "contributions", "days"].includes(m)) state.metric = m; } catch (e) {}
+
+export function setMetric(m) {
+  state.metric = m;
+  try { localStorage.setItem("metric", m); } catch (e) {}
+}
 
 export function setDuel(side, name) {
   const pair = duelPair().map(u => u && u.name);

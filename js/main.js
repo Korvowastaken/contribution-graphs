@@ -1,7 +1,7 @@
 // Wires the page together: loads the data and draws the calendar, and refreshes both every 5 minutes.
 // Each part of the page lives in its own module; there's no build step, so the browser loads these files as they are.
 import { REFRESH_MS } from "./config.js";
-import { state } from "./state.js";
+import { state, setMetric } from "./state.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning } from "./calendar.js";
 import { $, fmt, list, localToday } from "./util.js";
@@ -30,6 +30,16 @@ async function refresh() {
   $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ", refreshes every 5 minutes.";
   render();
 }
+
+// Score by: Points / Contributions / Days
+const metricButtons = document.querySelectorAll(".metric button");
+const showMetric = () => metricButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.metric === state.metric));
+metricButtons.forEach(b => b.addEventListener("click", () => {
+  setMetric(b.dataset.metric);
+  showMetric();
+  if (state.data && !isTurning()) drawCalendar();
+}));
+showMetric();
 
 initCalendar();
 refresh();
