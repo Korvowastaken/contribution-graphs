@@ -1,0 +1,71 @@
+# Contribution Graphs
+
+A friendly race to keep each other coding: everyone's daily GitHub contributions side by side, as a wall calendar
+you flip through month by month, with this year's trend underneath.
+
+## What's on the page
+
+- **The calendar.** Two players face each other, one month per page. Each circle is a day, brighter the more was
+  done. Hover or tap a day to see the numbers for both players; click it to keep them showing. The score for each
+  week sits between the two, and ‹ › turn the page.
+- **The tabs** at the top of each side show the player's current streak (days in a row with at least one
+  contribution) and how much they've done today. A streak shows **at risk** in red when nothing's in yet today.
+- **Score by**, top right, picks what the scores count:
+  - **Contributions**: everything GitHub counts. The default.
+  - **Points**: a day is worth 1 for any contribution, 2 from 2, 3 from 5 and 4 from 10 or more, so turning up
+    every day beats one huge day.
+  - **Days**: how many days each player contributed at all.
+- **The chart** shows this year, January to December, as a 7-day daily average. Click a day for its numbers, and
+  "Show in calendar" to open that month above.
+
+## Players
+
+The group is the list in [`js/config.js`](js/config.js):
+
+```js
+export const PLAYERS = ["korvowastaken", "SammyG02"];
+```
+
+Add a GitHub username there to add someone for everyone. Anyone can also try a different group from the page with
+**+ Add player** (or the × on a name). That keeps the group in the page's address, such as
+`?players=korvowastaken,SammyG02,torvalds`, so sharing the link shares the group.
+
+With more than two players, the names on the calendar tabs become drop-downs for choosing who faces whom.
+
+## Running it
+
+It's plain HTML, CSS and JavaScript modules with no build step and nothing to install. Modules only load over HTTP,
+so serve the folder rather than opening `index.html` as a file. Any static server works, for example:
+
+- VS Code's Live Server extension, or
+- `npx serve` or `python -m http.server` in this folder.
+
+On Vercel it deploys as a static site as it is.
+
+## How it's put together
+
+| File | What it does |
+| --- | --- |
+| `index.html` | The page's structure |
+| `css/style.css` | All the styling |
+| `js/config.js` | The players, their colors, how often to refresh |
+| `js/main.js` | Wires everything together and refreshes every 5 minutes |
+| `js/data.js` | Fetches everyone's contributions |
+| `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
+| `js/stats.js` | Points, streaks and the three ways to keep score |
+| `js/calendar.js` | The calendar, its tabs and the page turn |
+| `js/chart.js` | This year's chart |
+| `js/players.js` | The players bar and + Add player |
+| `js/metric-menu.js` | The Score by drop-down |
+
+## Where the numbers come from
+
+Each player's public contribution calendar (the green squares on a GitHub profile), via
+[github-contributions-api.jogruber.de](https://github-contributions-api.jogruber.de). Worth knowing:
+
+- These are **contributions**, not just commits: commits, pull requests, issues and reviews, one total per day.
+- Private work counts only for players who've turned on "Include private contributions" in their GitHub profile
+  settings.
+- The data reaches back about a year, so the calendar goes back to the same month last year.
+- The service limits how often it can be asked. Each visitor makes one request per player every 5 minutes, which is
+  fine for a small group.
