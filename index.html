@@ -4,306 +4,67 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Contribution Graphs</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@1,400;1,500&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --paper: #e9e2d2;
-    --ink: #55524b;
-    --faint: #8b867a;
-    --red: #e8524f;
-    --red-soft: #f08a7d;
-    --blue: #86b6c6;
-    --hatch: rgba(232, 82, 79, 0.35);
-    --wash: rgba(232, 82, 79, 0.08);
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--paper); color: var(--ink);
-    font: italic 400 13px/1.5 "IBM Plex Mono", ui-monospace, monospace;
-    letter-spacing: 0.12em; text-transform: uppercase;
-  }
-  main { max-width: 980px; margin: 0 auto; padding: 56px 24px 40px; }
-  h1, h2 { font-weight: 400; font-size: 15px; letter-spacing: 0.14em; margin: 0; line-height: 1.45; max-width: 26em; }
-  h2 { margin-top: 72px; }
-
-  .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; align-items: flex-start; }
-  .legend { display: grid; gap: 6px; font-size: 12px; }
-  .legend span { display: flex; align-items: center; gap: 10px; }
-  .legend i { width: 12px; height: 12px; display: inline-block; }
-
-  .controls { display: flex; gap: 18px; margin-top: 20px; font-size: 12px; }
-  .controls button {
-    font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
-    background: none; border: 0; padding: 4px 0; cursor: pointer; border-bottom: 2px solid transparent;
-  }
-  .controls button:hover { color: var(--ink); }
-  .controls button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--red); }
-  .controls button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .lead { margin: 14px 0 0; font-size: 12px; color: var(--faint); max-width: 60em; }
-
-  .plot { position: relative; margin-top: 16px; }
-  svg { display: block; width: 100%; height: auto; overflow: visible; }
-  svg text { font-family: "IBM Plex Mono", ui-monospace, monospace; font-style: italic; letter-spacing: 0.12em; fill: var(--ink); }
-  .tooltip {
-    position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--ink);
-    padding: 8px 10px; font-size: 11px; white-space: nowrap; opacity: 0; z-index: 2;
-  }
-  .tooltip .row { display: flex; align-items: center; gap: 8px; }
-  .tooltip i { width: 10px; height: 10px; display: inline-block; }
-
-  .bubbles { margin-top: 28px; }
-  .stamp, .sources { font-size: 10px; color: var(--faint); letter-spacing: 0.08em; }
-  .sources { margin-top: 64px; text-transform: none; }
-  .sources b { font-weight: 500; text-transform: uppercase; }
-  .error { padding: 60px 0; text-align: center; color: var(--faint); }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,500;0,600;1,400;1,500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 <main>
-  <div class="top">
-    <h1>Daily GitHub contributions, korvowastaken compared to SammyG02</h1>
-    <div class="legend" id="legend"></div>
+  <header class="top">
+    <h1>Contribution calendar · <span id="date"></span></h1>
+    <div class="metric" id="metric">
+      <span id="metric-label">Score by</span>
+      <button type="button" class="metric-btn" id="metric-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="metric-label metric-btn">
+        <span id="metric-current">Contributions</span><svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <ul class="metric-list" id="metric-list" role="listbox" aria-labelledby="metric-label" tabindex="-1" hidden>
+        <li role="option" id="metric-contributions" data-metric="contributions"><b>Contributions</b><span>Everything GitHub counts, as it is</span></li>
+        <li role="option" id="metric-points" data-metric="points"><b>Points</b><span>1 to 4 a day, so steady beats a spike</span></li>
+        <li role="option" id="metric-days" data-metric="days"><b>Days</b><span>Days with at least one contribution</span></li>
+      </ul>
+    </div>
+  </header>
+  <p class="metric-note" id="metric-note" aria-live="polite"></p>
+
+  <div class="players">
+    <span class="players-label">Players</span>
+    <span class="player-chips" id="player-chips"></span>
+    <button type="button" class="add-btn" id="add-btn" aria-expanded="false" aria-controls="add-form">+ Add player</button>
   </div>
+  <form class="add-form" id="add-form" hidden>
+    <label for="add-name">GitHub username</label>
+    <input id="add-name" name="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required />
+    <button type="submit">Add</button>
+    <button type="button" id="add-cancel">Cancel</button>
+    <p class="add-msg" id="add-msg" role="status"></p>
+    <p class="add-hint">Players added here are kept in this page's link, so share the link to share the group. To add someone for everyone, put them in js/config.js.</p>
+  </form>
 
-  <div class="controls" role="group" aria-label="Time range">
-    <button data-days="30" aria-pressed="false">30 days</button>
-    <button data-days="90" aria-pressed="false">90 days</button>
-    <button data-days="365" aria-pressed="true">1 year</button>
-  </div>
-  <p class="lead" id="lead">Loading…</p>
+  <p class="status" id="status" role="status">Loading…</p>
 
-  <div class="plot">
-    <div id="chart"></div>
-    <div class="tooltip" id="tooltip" role="status"></div>
-  </div>
+  <section class="cal" id="cal" aria-label="Contribution calendar"></section>
 
-  <h2>Average contributions by day of the week</h2>
-  <div class="bubbles" id="bubbles"></div>
+  <p class="key">
+    <span>Brighter = more done that day</span>
+    <span class="key-scale" id="key-scale" aria-hidden="true"></span>
+  </p>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of korvowastaken and SammyG02, via github-contributions-api.jogruber.de. <span id="stamp"></span></p>
+  <section class="trend" aria-labelledby="trend-title">
+    <div class="trend-head">
+      <h2 id="trend-title">This year</h2>
+      <span>Click a day to keep its details open; click another to move them. The gray shading marks the month shown in the calendar above.</span>
+    </div>
+    <div class="plot">
+      <div id="chart"></div>
+      <div class="tooltip" id="tooltip" role="status"></div>
+    </div>
+  </section>
+
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. A streak is days in a row with at least one contribution; today doesn't break it until it's over. <span id="stamp"></span></p>
 </main>
 
-<script>
-  const USERS = [
-    { name: "korvowastaken", color: "var(--red)", mark: "area" },
-    { name: "SammyG02", color: "var(--blue)", mark: "line" },
-  ];
-  const REFRESH_MS = 5 * 60 * 1000;
-  let days = 365;
-  let data = null; // [{ date, counts: [a, b] }]
-
-  const $ = id => document.getElementById(id);
-  const dt = d => new Date(d + "T00:00:00");
-  const fmt = (d, o = { month: "short", day: "numeric" }) => dt(d).toLocaleDateString("en-US", o).toUpperCase();
-
-  $("legend").innerHTML = USERS.map(u => `<span><i style="background:${u.color}"></i>${u.name}</span>`).join("");
-
-  async function load() {
-    try {
-      const results = await Promise.all(USERS.map(u =>
-        fetch(`https://github-contributions-api.jogruber.de/v4/${u.name}?y=last`, { cache: "no-store" })
-          .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
-      const today = new Date().toISOString().slice(0, 10);
-      const maps = results.map(r => new Map(r.contributions.map(c => [c.date, c.count])));
-      const dates = [...maps[0].keys()].filter(d => d <= today).sort();
-      data = dates.map(date => ({ date, counts: maps.map(m => m.get(date) || 0) }));
-      $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ", refreshes every 5 minutes.";
-      render();
-    } catch (e) {
-      if (!data) $("chart").innerHTML = `<p class="error">Couldn't reach the contribution data. Trying again in 5 minutes.</p>`;
-    }
-  }
-
-  // Over a year, a 7-day average keeps the shape readable; shorter ranges show each day
-  function series(rows) {
-    const win = rows.length > 120 ? 7 : 1;
-    return rows.map((r, i) => {
-      const from = Math.max(0, i - win + 1), span = data.length - rows.length;
-      return USERS.map((_, s) => {
-        let sum = 0, k = 0;
-        for (let j = i - win + 1; j <= i; j++) {
-          const row = j >= 0 ? rows[j] : data[span + j];
-          if (row) { sum += row.counts[s]; k++; }
-        }
-        return sum / Math.max(1, k);
-      });
-    });
-  }
-
-  function render() {
-    const rows = data.slice(-days);
-    const vals = series(rows);
-    const totals = USERS.map((_, s) => rows.reduce((a, r) => a + r.counts[s], 0));
-    const lead = totals[0] === totals[1] ? -1 : totals[0] > totals[1] ? 0 : 1;
-    $("lead").textContent = (lead < 0 ? `Level at ${totals[0].toLocaleString()} each` :
-      `${USERS[lead].name} leads, ${totals[lead].toLocaleString()} to ${totals[1 - lead].toLocaleString()}`) +
-      ` over the last ${rows.length} days` + (rows.length > 120 ? ", drawn as a 7-day average." : ".");
-    drawChart(rows, vals);
-    drawBubbles(rows);
-  }
-
-  function drawChart(rows, vals) {
-    const W = Math.max(320, $("chart").clientWidth || 980);
-    const small = W < 600;
-    const fs = small ? 10 : 11;
-    const m = { t: small ? 84 : 96, r: 8, b: 36, l: 8 };
-    const iw = W - m.l - m.r, ih = (small ? 300 : 420) - m.t - m.b;
-    const x = i => m.l + (i / Math.max(1, rows.length - 1)) * iw;
-
-    // Annotations are laid out first: if they need more than one row, the plot moves down to make room
-    const labels = placeLabels(rows, vals, x, W, fs);
-    const bandH = 3 * (fs + 3) + 12;
-    m.t += Math.max(0, ...labels.map(l => l.row)) * bandH;
-    const H = m.t + ih + m.b;
-
-    const max = Math.max(1, ...vals.flat()) * 1.05;
-    const y = v => m.t + ih - (v / max) * ih;
-    const base = m.t + ih;
-
-    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions, ${USERS[0].name} as a hatched area and ${USERS[1].name} as a line, last ${rows.length} days">`;
-    svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <line x1="0" y1="0" x2="0" y2="9" stroke="var(--hatch)" stroke-width="1"/></pattern></defs>`;
-
-    // Area: korvowastaken
-    const pts0 = vals.map((v, i) => [x(i), y(v[0])]);
-    const line0 = pts0.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
-    svg += `<path d="${line0}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="var(--wash)"/>`;
-    svg += `<path d="${line0}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="url(#hatch)"/>`;
-    svg += `<path d="${line0}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`;
-
-    // Line: SammyG02
-    const line1 = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[1]).toFixed(1)}`).join("");
-    svg += `<path d="${line1}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
-
-    // X labels: months for a year, dates otherwise
-    if (rows.length > 120) {
-      rows.forEach((r, i) => {
-        if (dt(r.date).getDate() === 1 && (!small || dt(r.date).getMonth() % 2 === 0))
-          svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="${fs}">${fmt(r.date, { month: "short" })}</text>`;
-      });
-    } else {
-      const step = Math.max(1, Math.round((rows.length - 1) / (small ? 4 : 7)));
-      for (let i = 0; i < rows.length; i += step)
-        if (i === 0 || rows.length - 1 - i >= step * 0.6)
-          svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${i ? "middle" : "start"}" font-size="${fs}">${fmt(rows[i].date)}</text>`;
-    }
-
-    // Annotations: labels in rows above the plot, joined to their point by dotted leaders.
-    // Labels in a row share a bottom edge, so a leader running sideways passes under the others' text, not through it.
-    const lh = fs + 3;
-    labels.forEach(l => {
-      const ny = y(l.v);
-      const labelBottom = fs + 2 + l.row * bandH + 2 * lh + 6, top = labelBottom - 6 - (l.text.length - 1) * lh;
-      const anchor = l.x1 <= l.nx + 0.5 ? "end" : l.x0 >= l.nx - 0.5 ? "start" : "middle";
-      const tx = anchor === "end" ? l.x1 : anchor === "start" ? l.x0 : (l.x0 + l.x1) / 2;
-      if (l.nx < l.x0 || l.nx > l.x1)
-        svg += `<line x1="${l.nx > l.x1 ? l.x1 + 4 : l.x0 - 4}" x2="${l.nx}" y1="${labelBottom}" y2="${labelBottom}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/>`;
-      svg += `<line x1="${l.nx}" x2="${l.nx}" y1="${labelBottom}" y2="${ny - 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/>`;
-      l.text.forEach((t, j) => svg += `<text x="${tx}" y="${top + j * lh}" text-anchor="${anchor}" font-size="${fs}">${t}</text>`);
-    });
-
-    svg += `<line id="xhair" y1="${m.t}" y2="${base}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
-    svg += `<rect id="hit" x="${m.l}" y="0" width="${iw}" height="${H}" fill="transparent"/></svg>`;
-    $("chart").innerHTML = svg;
-
-    const el = $("chart").querySelector("svg"), tip = $("tooltip"), xh = $("xhair"), plot = $("chart").parentElement;
-    const show = e => {
-      const p = el.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
-      const loc = p.matrixTransform(el.getScreenCTM().inverse());
-      const i = Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
-      const cx = x(i); xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
-      tip.innerHTML = `<div>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
-        USERS.map((u, s) => `<div class="row"><i style="background:${u.color}"></i>${u.name}: ${rows[i].counts[s]}</div>`).join("");
-      tip.style.opacity = 1;
-      const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
-      const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
-      tip.style.left = Math.max(0, px + 12 + tw > pb.width ? px - tw - 12 : px + 12) + "px";
-      tip.style.top = (m.t / W * sb.width) + "px";
-    };
-    const hit = $("hit");
-    hit.addEventListener("pointermove", show);
-    hit.addEventListener("pointerdown", show);
-    hit.addEventListener("pointerleave", () => { tip.style.opacity = 0; xh.setAttribute("opacity", 0); });
-  }
-
-  // Picks the annotations (each person's biggest peak, and the most lopsided day) and gives each label
-  // a row and an x range. A label takes the spot nearest its point that clears every label and sideways
-  // leader in its row and every leader dropping from the rows above; if its row has no such spot, it tries the next.
-  function placeLabels(rows, vals, x, W, fs) {
-    const notes = [];
-    USERS.forEach((u, s) => {
-      let bi = 0; vals.forEach((v, i) => { if (v[s] > vals[bi][s]) bi = i; });
-      notes.push({ i: bi, v: vals[bi][s], text: [`${u.name}'s`, `busiest ${rows.length > 120 ? "week" : "day"}`, fmt(rows[bi].date)] });
-    });
-    let gi = 0; rows.forEach((r, i) => { if (Math.abs(r.counts[0] - r.counts[1]) > Math.abs(rows[gi].counts[0] - rows[gi].counts[1])) gi = i; });
-    if (!notes.some(n => Math.abs(n.i - gi) < rows.length * 0.08))
-      notes.push({ i: gi, v: Math.max(...vals[gi]), text: ["Widest gap", fmt(rows[gi].date)] });
-
-    const charW = fs * 0.72, gap = 16, placed = [];
-    notes.sort((a, b) => b.v - a.v).forEach(n => {
-      const nx = x(n.i), bw = Math.max(...n.text.map(t => t.length)) * charW;
-      const natural = nx > W - 120 ? nx - bw : nx < 120 ? nx : nx - bw / 2;
-      const off = x0 => Math.max(0, x0 - nx, nx - (x0 + bw));
-      // The stretch of the row's bottom edge a sideways leader runs along, from the label to its point
-      const seg = x0 => nx < x0 ? [nx, x0] : nx > x0 + bw ? [x0 + bw, nx] : null;
-      const crosses = (a, b) => a && b && a[0] < b[1] + 6 && b[0] < a[1] + 6;
-      for (let row = 0; ; row++) {
-        const inRow = placed.filter(p => p.row === row);
-        const leaders = placed.filter(p => p.row < row).map(p => p.nx);
-        const fits = x0 => x0 >= 0 && x0 + bw <= W &&
-          inRow.every(p => (x0 >= p.x1 + gap || x0 + bw <= p.x0 - gap) && !crosses(seg(x0), p.seg)) &&
-          leaders.every(lx => lx < x0 - 6 || lx > x0 + bw + 6);
-        const spots = [natural,
-          ...inRow.flatMap(p => [p.x0 - gap - bw, p.x1 + gap]),
-          ...leaders.flatMap(lx => [lx - 7 - bw, lx + 7])];
-        const best = spots.filter(fits).sort((a, b) => off(a) - off(b))[0];
-        // A fresh row takes the label unless a leader runs through it; on the fourth row, stop looking and accept an overlap
-        if (best !== undefined || row >= 3) {
-          const x0 = best !== undefined ? best : natural;
-          placed.push({ ...n, nx, row, x0, x1: x0 + bw, seg: seg(x0) });
-          break;
-        }
-      }
-    });
-    return placed;
-  }
-
-  function drawBubbles(rows) {
-    const names = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-    const avg = USERS.map((_, s) => names.map((_, d) => {
-      const r = rows.filter(r => (dt(r.date).getDay() + 6) % 7 === d);
-      return r.reduce((a, x) => a + x.counts[s], 0) / Math.max(1, r.length);
-    }));
-    const W = Math.max(320, $("bubbles").clientWidth || 980), small = W < 600;
-    const rowH = small ? 90 : 130, H = rowH * 2 + 40, colW = (W - (small ? 90 : 150)) / 7, left = small ? 90 : 150;
-    const rMax = Math.min(colW, rowH) * 0.42, top = Math.max(0.01, ...avg.flat());
-    const fs = small ? 9 : 11;
-    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average contributions per weekday for each person">`;
-    USERS.forEach((u, s) => {
-      const cy = rowH / 2 + s * rowH;
-      svg += `<text x="0" y="${cy + 4}" font-size="${fs}">${small ? u.name.slice(0, 8) : u.name}</text>`;
-      names.forEach((n, d) => {
-        const cx = left + colW * d + colW / 2, r = Math.max(2, Math.sqrt(avg[s][d] / top) * rMax);
-        svg += `<line x1="${cx}" x2="${cx}" y1="${cy - rowH * 0.46}" y2="${cy + rowH * 0.46}" stroke="var(--faint)" stroke-width="1" opacity="0.5"/>`;
-        svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${s ? "var(--blue)" : "var(--red-soft)"}"><title>${u.name}, ${n}: ${avg[s][d].toFixed(1)} a day</title></circle>`;
-      });
-    });
-    names.forEach((n, d) => svg += `<text x="${left + colW * d + colW / 2}" y="${H - 8}" text-anchor="middle" font-size="${fs}">${n}</text>`);
-    svg += `</svg>`;
-    $("bubbles").innerHTML = svg;
-  }
-
-  document.querySelectorAll(".controls button").forEach(b => b.addEventListener("click", () => {
-    days = +b.dataset.days;
-    document.querySelectorAll(".controls button").forEach(o => o.setAttribute("aria-pressed", o === b));
-    if (data) render();
-  }));
-  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => data && render(), 150); });
-
-  load();
-  setInterval(load, REFRESH_MS);
-</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
