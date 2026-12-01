@@ -184,7 +184,7 @@ export function drawChart(onPickMonth) {
 
 // The day whose details are kept open, as a date, so it survives the chart being redrawn
 let pinned = null;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned) { pinned = null; const t = $("tooltip"); t.style.display = "none"; t.classList.remove("pinned"); document.getElementById("xhair")?.setAttribute("opacity", 0); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned) { pinned = null; const t = $("tooltip"); t.style.display = "none"; t.classList.remove("pinned"); document.getElementById("xhair")?.setAttribute("opacity", 0); document.querySelectorAll("#chart .avg-dot").forEach(d => d.setAttribute("opacity", 0)); } });
 
 // Picks the annotations (each player's busiest week, and the week with the widest gap between them) and gives
 // each label a row and an x range. A label takes the spot nearest its point that clears every label and sideways
