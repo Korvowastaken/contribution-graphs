@@ -14,8 +14,6 @@
     --faint: #8b867a;
     --red: #e8524f;
     --red-soft: #f08a7d;
-    --hatch: rgba(232, 82, 79, 0.35);
-    --wash: rgba(232, 82, 79, 0.08);
   }
   * { box-sizing: border-box; }
   body {
@@ -29,8 +27,15 @@
 
   .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; align-items: flex-start; }
   .legend { display: grid; gap: 6px; font-size: 12px; }
-  .legend span { display: flex; align-items: center; gap: 10px; }
+  .legend span, .legend button { display: flex; align-items: center; gap: 10px; }
   .legend i { width: 12px; height: 12px; display: inline-block; }
+  .legend button {
+    font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--faint); text-align: left;
+    background: none; border: 0; padding: 0 0 2px; cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .legend button:hover { color: var(--ink); }
+  .legend button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .legend button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
   .controls { display: flex; gap: 18px; margin-top: 20px; font-size: 12px; }
   .controls button {
@@ -63,7 +68,7 @@
 <main>
   <div class="top">
     <h1 id="title">Daily GitHub contributions</h1>
-    <div class="legend" id="legend"></div>
+    <div class="legend" id="legend" role="group" aria-label="Highlight a player"></div>
   </div>
 
   <div class="controls" role="group" aria-label="Time range">
@@ -89,18 +94,22 @@
   const PLAYERS = ["korvowastaken", "SammyG02"];
   // Colors go by place in the list, never by rank, so nobody's color changes when the standings do.
   // These five stay distinguishable from each other on this paper, colorblind vision included.
-  // Past five, lines can't all be told apart by color, so the first player keeps red and the rest are drawn gray.
+  // Past five, lines can't all be told apart by color, so the highlighted player is red and the rest are drawn gray.
   const PALETTE = ["#e8524f", "#3fa2d4", "#d99a1a", "#2f9a5a", "#8b5ccc"];
   const GRAY = "#a39e92";
   const REFRESH_MS = 5 * 60 * 1000;
 
-  const USERS = readPlayers().map((name, i, all) => ({
-    name, color: all.length <= PALETTE.length || i === 0 ? PALETTE[i] : GRAY,
-  }));
+  const USERS = readPlayers().map((name, i) => ({ name, i }));
   let players = USERS; // the ones whose data loaded
   let missing = [];    // the ones whose data didn't
   let days = 365;
   let data = null; // [{ date, counts: [one per player] }]
+
+  // The highlighted player gets the hatched area. Clicking a name in the legend picks them, and it's remembered for next time.
+  let focusName = null;
+  try { focusName = localStorage.getItem("focus"); } catch (e) {}
+  const focused = () => players.find(u => u.name.toLowerCase() === (focusName || "").toLowerCase()) || players[0];
+  const colorOf = u => USERS.length <= PALETTE.length ? PALETTE[u.i] : u === focused() ? PALETTE[0] : GRAY;
 
   const $ = id => document.getElementById(id);
   const dt = d => new Date(d + "T00:00:00");
@@ -117,14 +126,26 @@
   }
 
   function header() {
-    const names = players.map(u => u.name);
+    const names = players.map(u => u.name), f = focused();
     $("title").textContent = "Daily GitHub contributions, " +
-      (names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} compared to ${names[1]}` :
+      (names.length === 1 ? names[0] : names.length === 2 ? `${f.name} compared to ${names.find(n => n !== f.name)}` :
        names.length <= 4 ? `${list(names)} compared` : `${names.length} players compared`);
-    $("legend").innerHTML = players.map(u => `<span><i style="background:${u.color}"></i>${u.name}</span>`).join("");
+    $("legend").innerHTML = players.map(u => players.length > 1
+      ? `<button type="button" data-name="${u.name}" aria-pressed="${u === f}"><i style="background:${colorOf(u)}"></i>${u.name}</button>`
+      : `<span><i style="background:${colorOf(u)}"></i>${u.name}</span>`).join("");
     $("who").textContent = list(names);
   }
   header();
+
+  $("legend").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    focusName = b.dataset.name;
+    try { localStorage.setItem("focus", focusName); } catch (e) {}
+    header();
+    if (data) render();
+    $("legend").querySelector(`[data-name="${focusName}"]`).focus();
+  });
 
   async function load() {
     const results = await Promise.allSettled(USERS.map(u =>
@@ -206,23 +227,26 @@
     const y = v => m.t + ih - (v / max) * ih;
     const base = m.t + ih;
 
-    const others = players.length === 2 ? `${players[1].name} as a line` : players.length > 2 ? "everyone else as lines" : "";
-    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions, ${players[0].name} as a hatched area${others ? " and " + others : ""}, last ${rows.length} days">`;
+    const f = focused(), fi = players.indexOf(f), fc = colorOf(f);
+    const others = players.length === 2 ? `${players[1 - fi].name} as a line` : players.length > 2 ? "everyone else as lines" : "";
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily contributions, ${f.name} as a hatched area${others ? " and " + others : ""}, last ${rows.length} days">`;
     svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <line x1="0" y1="0" x2="0" y2="9" stroke="var(--hatch)" stroke-width="1"/></pattern></defs>`;
+      <line x1="0" y1="0" x2="0" y2="9" stroke="${fc}" stroke-opacity="0.35" stroke-width="1"/></pattern></defs>`;
 
     const path = s => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[s]).toFixed(1)}`).join("");
 
-    // The first player is a hatched area; the hatching also tells red from green for colorblind readers
-    const line0 = path(0);
-    svg += `<path d="${line0}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="var(--wash)"/>`;
-    svg += `<path d="${line0}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="url(#hatch)"/>`;
+    // The highlighted player is a hatched area in their own color; the hatching also sets them apart for colorblind readers
+    const lineF = path(fi);
+    svg += `<path d="${lineF}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="${fc}" fill-opacity="0.08"/>`;
+    svg += `<path d="${lineF}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="url(#hatch)"/>`;
 
-    // Everyone else is a line. Gray lines go underneath, so the first player's line and any colored ones stay on top
-    const lineAt = s => `<path d="${path(s)}" fill="none" stroke="${players[s].color}" stroke-width="${players[s].color === GRAY ? 1.5 : 3}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    players.forEach((u, s) => { if (s && u.color === GRAY) svg += lineAt(s); });
-    svg += `<path d="${line0}" fill="none" stroke="${players[0].color}" stroke-width="2.5" stroke-linejoin="round"/>`;
-    players.forEach((u, s) => { if (s && u.color !== GRAY) svg += lineAt(s); });
+    // Everyone else is a line: gray ones at the bottom, then colored ones, then the highlighted player's line on top.
+    // Past two players the other colored lines step back, so the highlighted one stands out.
+    const recede = players.length > 2;
+    const lineAt = s => `<path d="${path(s)}" fill="none" stroke="${colorOf(players[s])}" stroke-width="${colorOf(players[s]) === GRAY ? 1.5 : recede ? 2 : 3}"${recede ? ' stroke-opacity="0.6"' : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
+    players.forEach((u, s) => { if (s !== fi && colorOf(u) === GRAY) svg += lineAt(s); });
+    players.forEach((u, s) => { if (s !== fi && colorOf(u) !== GRAY) svg += lineAt(s); });
+    svg += `<path d="${lineF}" fill="none" stroke="${fc}" stroke-width="2.5" stroke-linejoin="round"/>`;
 
     // X labels: months for a year, dates otherwise
     if (rows.length > 120) {
@@ -262,7 +286,7 @@
       const i = Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
       const cx = x(i); xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
       tip.innerHTML = `<div>${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
-        players.map((u, s) => `<div class="row"><i style="background:${u.color}"></i>${u.name}: ${rows[i].counts[s]}</div>`).join("");
+        players.map((u, s) => `<div class="row"${u === f ? ' style="font-weight:500"' : ""}><i style="background:${colorOf(u)}"></i>${u.name}: ${rows[i].counts[s]}</div>`).join("");
       tip.style.opacity = 1;
       const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
       const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
@@ -275,14 +299,16 @@
     hit.addEventListener("pointerleave", () => { tip.style.opacity = 0; xh.setAttribute("opacity", 0); });
   }
 
-  // Picks the annotations (the biggest peak of each of the top three players in the range, and the most
-  // lopsided day) and gives each label a row and an x range. A label takes the spot nearest its point that
-  // clears every label and sideways leader in its row and every leader dropping from the rows above;
+  // Picks the annotations (the biggest peak of the highlighted player and of the top two others in the range,
+  // and the most lopsided day) and gives each label a row and an x range. A label takes the spot nearest its
+  // point that clears every label and sideways leader in its row and every leader dropping from the rows above;
   // if its row has no such spot, it tries the next.
   function placeLabels(rows, vals, x, W, fs) {
     const notes = [];
     const total = s => rows.reduce((a, r) => a + r.counts[s], 0);
-    players.map((_, s) => s).sort((a, b) => total(b) - total(a)).slice(0, 3).forEach(s => {
+    const fi = players.indexOf(focused());
+    // Someone with nothing in the range has no busiest day, so they get no label
+    [fi, ...players.map((_, s) => s).filter(s => s !== fi).sort((a, b) => total(b) - total(a))].slice(0, 3).filter(s => total(s) > 0).forEach(s => {
       let bi = 0; vals.forEach((v, i) => { if (v[s] > vals[bi][s]) bi = i; });
       notes.push({ i: bi, v: vals[bi][s], text: [`${players[s].name}'s`, `busiest ${rows.length > 120 ? "week" : "day"}`, fmt(rows[bi].date)] });
     });
@@ -341,7 +367,7 @@
       names.forEach((n, d) => {
         const cx = left + colW * d + colW / 2, r = Math.max(2, Math.sqrt(avg[s][d] / top) * rMax);
         svg += `<line x1="${cx}" x2="${cx}" y1="${cy - rowH * 0.46}" y2="${cy + rowH * 0.46}" stroke="var(--faint)" stroke-width="1" opacity="0.5"/>`;
-        svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${s ? u.color : "var(--red-soft)"}"><title>${u.name}, ${n}: ${avg[s][d].toFixed(1)} a day</title></circle>`;
+        svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colorOf(u) === PALETTE[0] ? "var(--red-soft)" : colorOf(u)}"><title>${u.name}, ${n}: ${avg[s][d].toFixed(1)} a day</title></circle>`;
       });
     });
     names.forEach((n, d) => svg += `<text x="${left + colW * d + colW / 2}" y="${H - 8}" text-anchor="middle" font-size="${fs}">${n}</text>`);
