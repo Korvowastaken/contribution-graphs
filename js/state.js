@@ -1,4 +1,4 @@
-import { PLAYERS, PALETTE, GRAY } from "./config.js";
+import { PLAYERS, PALETTE } from "./config.js";
 
 // Only valid GitHub usernames get through, since names are written into the page
 function readPlayers() {
@@ -12,21 +12,35 @@ function readPlayers() {
 export const USERS = readPlayers().map((name, i) => ({ name, i }));
 
 export const state = {
-  players: USERS, // the ones whose data loaded
-  missing: [],    // the ones whose data didn't
-  kind: "week",   // the range on show: "week", "month" or "year"
-  offset: 0,      // how many weeks or months back from the current one
-  data: null,     // [{ date, counts: [one per player] }]
-  focusName: null,
+  players: USERS,   // the ones whose data loaded
+  missing: [],      // the ones whose data didn't
+  data: null,       // [{ date, counts: [one per player] }], oldest first
+  byDate: new Map(),
+  monthsBack: 0,    // the month on show: 0 is the current one
+  duel: [],         // the names on the left and right of the calendar
 };
 
-// The highlighted player gets the hatched area. Clicking their card picks them, and it's remembered for next time.
-try { state.focusName = localStorage.getItem("focus"); } catch (e) {}
+// The two players in the duel are remembered for next time
+try { state.duel = JSON.parse(localStorage.getItem("duel")) || []; } catch (e) {}
 
-export function setFocus(name) {
-  state.focusName = name;
-  try { localStorage.setItem("focus", name); } catch (e) {}
+export function setDuel(side, name) {
+  const pair = duelPair().map(u => u && u.name);
+  // Picking the player already on the other side swaps the two over
+  if (pair[1 - side] && pair[1 - side].toLowerCase() === name.toLowerCase()) pair[1 - side] = pair[side];
+  pair[side] = name;
+  state.duel = pair;
+  try { localStorage.setItem("duel", JSON.stringify(pair)); } catch (e) {}
 }
 
-export const focused = () => state.players.find(u => u.name.toLowerCase() === (state.focusName || "").toLowerCase()) || state.players[0];
-export const colorOf = u => USERS.length <= PALETTE.length ? PALETTE[u.i] : u === focused() ? PALETTE[0] : GRAY;
+// [left, right]: the remembered pair where they loaded, else the first players in the list.
+// With only one player there's no right side.
+export function duelPair() {
+  const find = n => state.players.find(u => n && u.name.toLowerCase() === n.toLowerCase());
+  const left = find(state.duel[0]) || state.players[0];
+  const right = [find(state.duel[1]), ...state.players].find(u => u && u !== left) || null;
+  return [left, right];
+}
+
+// Colors go by place in the list, never by rank, so nobody's color changes when the standings do.
+// Past five players there aren't enough distinct colors, so the left side is red and the right blue.
+export const colorOf = (u, side) => USERS.length <= PALETTE.length ? PALETTE[u.i] : PALETTE[side];

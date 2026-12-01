@@ -6,38 +6,25 @@
 <title>Contribution Graphs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@1,400;1,500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,500;0,600;1,400;1,500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 <main>
-  <h1 id="title">Daily GitHub contributions</h1>
-  <section class="today" id="today" aria-label="Today"></section>
+  <header class="top">
+    <h1>Commit calendar</h1>
+    <span id="date"></span>
+  </header>
+  <p class="status" id="status" role="status">Loading…</p>
 
-  <div class="controls">
-    <div class="kinds" role="group" aria-label="Time range">
-      <button type="button" data-kind="week" aria-pressed="true">Week</button>
-      <button type="button" data-kind="month" aria-pressed="false">Month</button>
-      <button type="button" data-kind="year" aria-pressed="false">Year</button>
-    </div>
-    <div class="step">
-      <button type="button" id="prev" aria-label="Earlier" disabled>‹</button>
-      <span id="period" aria-live="polite"></span>
-      <button type="button" id="next" aria-label="Later" disabled>›</button>
-    </div>
-  </div>
-  <p class="lead" id="lead">Loading…</p>
-  <div class="scores" id="scores" role="group" aria-label="Standings. Pick a player to highlight them on the charts."></div>
+  <section class="cal" id="cal" aria-label="Contribution calendar"></section>
 
-  <div class="plot">
-    <div id="chart"></div>
-    <div class="tooltip" id="tooltip" role="status"></div>
-  </div>
+  <p class="key">
+    <span>Brighter = more points that day</span>
+    <span class="key-scale" aria-hidden="true">less <i class="k0"></i><i class="k1"></i><i class="k2"></i><i class="k3"></i><i class="k4"></i> more</span>
+  </p>
 
-  <h2 id="weekdays-title">Average contributions by day of the week</h2>
-  <div class="bubbles" id="bubbles"></div>
-
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Players are ranked by points: a day with any contribution scores 1, with 2 or more 2, with 5 or more 3, and with 10 or more 4, so showing up every day beats one big day. A streak is days in a row with at least one contribution; today doesn't break it until it's over. Best streak covers the past year. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day. Points: a day with any contribution scores 1, with 2 or more 2, with 5 or more 3, and with 10 or more 4, so showing up every day beats one big day. A streak is days in a row with at least one contribution; today doesn't break it until it's over. <span id="stamp"></span></p>
 </main>
 
 <script type="module" src="js/main.js"></script>

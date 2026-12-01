@@ -1,0 +1,147 @@
+import { state, duelPair, setDuel, colorOf } from "./state.js";
+import { points, streaks } from "./stats.js";
+import { $, fmt, iso, localToday } from "./util.js";
+
+// The commit calendar: one month per page, two players side by side. Each day is a circle shaded by its points
+// (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
+// shows their streak and today's count. ‹ and › turn the page like a wall calendar.
+
+const ALPHA = [0, 0.3, 0.52, 0.76, 1];
+const TURN_MS = 640;
+const rgb = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(", ");
+const n = v => v.toLocaleString("en-US");
+const plural = (v, word) => `${n(v)} ${word}${v === 1 ? "" : "s"}`;
+const BLANK = `<span class="cal-day"><span class="cal-dot blank"></span></span>`;
+
+let turning = null; // { from, to } in months back, while a page turns
+export const isTurning = () => !!turning;
+
+const monthStart = back => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() - back, 1); };
+// An earlier month is there to turn to while it still overlaps the loaded year
+const canGoBack = back => { const f = monthStart(back); return iso(new Date(f.getFullYear(), f.getMonth(), 0)) >= state.data[0].date; };
+
+// One month's page. Returns its markup and each side's points for the month.
+function page(back, sides, turnClass) {
+  const first = monthStart(back), y = first.getFullYear(), m = first.getMonth();
+  const last = new Date(y, m + 1, 0), today = localToday();
+  const idx = sides.map(u => u && state.players.indexOf(u));
+  const colors = sides.map((u, side) => u && colorOf(u, side));
+  const pts = [0, 0], contrib = [0, 0];
+  let rows = "";
+
+  for (let mon = new Date(y, m, 1 - (first.getDay() + 6) % 7); mon <= last; mon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7)) {
+    const days = Array.from({ length: 7 }, (_, k) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + k));
+    const week = [0, 0];
+    let counted = false, live = false;
+    const cells = sides.map((u, side) => days.map((day, col) => {
+      if (day.getMonth() !== m || !u) return BLANK;
+      const date = iso(day), r = state.byDate.get(date), c = r ? r.counts[idx[side]] : 0;
+      if (date === today) live = true;
+      if (r) { counted = true; week[side] += points(c); pts[side] += points(c); contrib[side] += c; }
+      if (!c && date === today) return dot("today", `Today · nothing yet`, side);
+      if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
+      const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
+      if (!c) return dot("none", `${when} · nothing`, side);
+      const p = points(c);
+      return dot("", `${when} · ${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: rgba(${rgb(colors[side])}, ${ALPHA[p]})`);
+    }).join(""));
+
+    const [a, b] = week;
+    const score = !counted ? `<span>·</span>`
+      : !sides[1] ? `<b>${a}</b>`
+      : `${a >= b ? `<b>${a}</b>` : `<span>${a}</span>`} <span>–</span> ${b >= a ? `<b>${b}</b>` : `<span>${b}</span>`}`;
+    const won = counted && !live && sides[1] && a !== b ? ` style="box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}"` : "";
+    rows += `<div class="cal-grid">
+      <div class="cal-days">${cells[0]}</div>
+      <div class="cal-week${live ? " live" : ""}"${won}>${score}</div>
+      <div class="cal-days">${cells[1]}</div>
+    </div>`;
+  }
+
+  const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const totals = sides[1] ? `${n(contrib[0])} – ${n(contrib[1])} contributions` : plural(contrib[0], "contribution");
+  return { pts, short: first.toLocaleDateString("en-US", { month: "short" }), html: `
+    <div class="cal-page${turnClass ? " " + turnClass : ""}">
+      <div class="cal-band">
+        <button type="button" class="cal-nav" data-dir="-1" aria-label="Earlier month"${canGoBack(back) ? "" : " disabled"}>‹</button>
+        <span class="title"><b>${title}</b><span>${totals}</span></span>
+        <button type="button" class="cal-nav" data-dir="1" aria-label="Later month"${back > 0 ? "" : " disabled"}>›</button>
+      </div>
+      ${rows}
+      <div class="cal-grid"><div class="cal-end"></div><span></span><div class="cal-end"></div></div>
+    </div>` };
+}
+
+// A day you can hover, tap or tab to for its details. They open toward the middle of the page (rightward on
+// the left player's side, leftward on the right's), so they never run off the screen's edge.
+function dot(kind, tip, side, style = "") {
+  return `<span class="cal-day"><span class="cal-dot${kind ? " " + kind : ""}" tabindex="0" role="img" aria-label="${tip}"${style ? ` style="${style}"` : ""}><span class="cal-tip ${side ? "at-end" : "at-start"}" aria-hidden="true">${tip}</span></span></span>`;
+}
+
+// A player's calendar tab: their name (a picker when there are more players to choose from), streak and today
+function tab(u, side) {
+  const letters = `<div class="cal-letters">${["M", "T", "W", "T", "F", "S", "S"].map(l => `<span>${l}</span>`).join("")}</div>`;
+  if (!u) return `<div><div class="cal-tab"><span class="cal-name">No rival yet</span><span class="cal-today">Add a player to start a duel</span></div>${letters}</div>`;
+  const s = state.players.indexOf(u), c = rgb(colorOf(u, side));
+  const { current } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
+  const bg = side ? `background: rgba(${c}, 0.22)`
+    : `background: repeating-linear-gradient(135deg, rgba(${c}, 0.38) 0 1px, transparent 1px 9px), rgba(${c}, 0.12)`;
+  const name = state.players.length > 2
+    ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
+        `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
+    : `<span class="cal-name">${u.name}</span>`;
+  return `<div><div class="cal-tab" style="${bg}">
+      <span class="line">${name}<span class="cal-streak${!today && current ? " risk" : ""}">streak ${current}${!today && current ? " at risk" : ""}</span></span>
+      <span class="cal-today">${today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
+    </div>${letters}</div>`;
+}
+
+export function drawCalendar() {
+  const sides = duelPair(), back = state.monthsBack;
+  let pages;
+  if (!turning) pages = [page(back, sides, "")];
+  // Later: this month's page lifts away over the binding. Earlier: the earlier page drops down onto it.
+  else if (turning.to < turning.from) pages = [page(turning.to, sides, ""), page(turning.from, sides, "cal-up")];
+  else pages = [page(turning.from, sides, ""), page(turning.to, sides, "cal-down")];
+  const shown = pages.find((_, k) => !turning || (turning.to < turning.from ? k === 0 : k === 1));
+  const score = sides[1] ? `${shown.pts[0]}–${shown.pts[1]}` : shown.pts[0];
+  $("cal").innerHTML = `
+    <div class="cal-grid">
+      ${tab(sides[0], 0)}
+      <div class="cal-score"><b>${score}</b><span>pts · ${shown.short}</span></div>
+      ${tab(sides[1], 1)}
+    </div>
+    <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;
+}
+
+function turn(dir) {
+  const from = state.monthsBack, to = from - dir;
+  if (turning || (dir < 0 && !canGoBack(from)) || (dir > 0 && from === 0)) return;
+  const hadFocus = !!document.activeElement?.closest?.(".cal-nav"); // redrawing the page drops focus, so note it first
+  turning = { from, to };
+  drawCalendar();
+  setTimeout(() => {
+    state.monthsBack = to;
+    turning = null;
+    drawCalendar();
+    // Keep the keyboard where it was: on the same arrow, or the other one if this end is reached
+    if (hadFocus) {
+      const navs = [...$("cal").querySelectorAll(".cal-nav")];
+      (navs.find(b => +b.dataset.dir === dir && !b.disabled) || navs.find(b => !b.disabled))?.focus();
+    }
+  }, TURN_MS);
+}
+
+export function initCalendar() {
+  $("cal").addEventListener("click", e => {
+    const b = e.target.closest(".cal-nav");
+    if (b && !b.disabled) turn(+b.dataset.dir);
+  });
+  $("cal").addEventListener("change", e => {
+    const sel = e.target.closest(".cal-pick");
+    if (!sel) return;
+    setDuel(+sel.dataset.side, sel.value);
+    drawCalendar();
+    $("cal").querySelector(`.cal-pick[data-side="${sel.dataset.side}"]`)?.focus();
+  });
+}

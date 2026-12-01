@@ -1,9 +1,10 @@
 :root {
   --paper: #e9e2d2;
   --ink: #55524b;
-  --faint: #8b867a;
-  --red: #e8524f;
-  --red-soft: #f08a7d;
+  --ink-strong: #46433d;
+  --faint: #625d53;      /* secondary text; still 5:1 on the paper */
+  --rule: rgba(85, 82, 75, 0.25);
+  --risk: #b8312e;       /* a streak about to break; dark enough to read as small text */
 }
 * { box-sizing: border-box; }
 body {
@@ -11,88 +12,106 @@ body {
   font: italic 400 13px/1.5 "IBM Plex Mono", ui-monospace, monospace;
   letter-spacing: 0.12em; text-transform: uppercase;
 }
-main { max-width: 980px; margin: 0 auto; padding: 56px 24px 40px; }
-h1, h2 { font-weight: 400; font-size: 15px; letter-spacing: 0.14em; margin: 0; line-height: 1.45; max-width: 26em; }
-h2 { margin-top: 72px; }
+main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 
-/* Scoreboard: a card per player, in ranked order. A card is a button: it highlights that player.
-   The colored rule on top says whose card it is; the highlighted card wears the same hatching as their area on the chart. */
-.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px; margin-top: 24px; }
-.card {
-  display: flex; flex-direction: column; justify-content: flex-start; width: 100%; text-align: left; cursor: pointer;
-  font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--ink);
-  background: none; border: 0; border-top: 3px solid var(--c); padding: 12px 12px 14px;
-}
-.card:hover { background: color-mix(in srgb, var(--c) 6%, transparent); }
-.card[aria-pressed="true"] {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 20%, transparent) 0 1px, transparent 1px 9px),
-    color-mix(in srgb, var(--c) 8%, transparent);
-}
-.card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.card > span { display: block; }
-.card .who { display: flex; gap: 10px; font-size: 12px; }
-.card .rank { color: var(--faint); }
-.card .name { word-break: break-all; }
-.card .total { font-size: 40px; line-height: 1.15; letter-spacing: 0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
-.card .total small { font-size: 12px; letter-spacing: 0.12em; margin-left: 8px; color: var(--faint); }
-.card .gap { font-size: 11px; color: var(--faint); min-height: 1.5em; }
-.card > .won { align-self: flex-start; margin-top: 6px; padding: 0 5px; border: 1px solid var(--ink); font-size: 9px; }
-.card .stats { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(85, 82, 75, 0.25); font-size: 11px; letter-spacing: 0.08em; }
-.card .stat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 2px 0; }
-.card .stat span:first-child { color: var(--faint); }
-.card .stat span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) {
-  .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .card { padding: 10px 8px 12px; }
-  .card .total { font-size: 30px; }
-}
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font-size: 12px; color: var(--faint); }
+.top h1 { margin: 0; font: inherit; }
+.status { margin: 6px 0 0; min-height: 1.5em; font-size: 12px; color: var(--faint); }
 
-/* Today: a strip under the title, one line per player */
-.today { margin-top: 24px; padding: 10px 0 12px; border-top: 1px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.25); font-size: 12px; }
-.today:empty { display: none; }
-.today-head { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 8px; font-size: 10px; color: var(--faint); }
-/* Each line spans the list's columns (name, count, streak), so the columns line up across players. With many
-   players on a wide screen, the lines flow into two sets of those columns. */
-.today-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(45%) 3em 1fr; gap: 5px 14px; }
-.today-list li { display: grid; grid-column: span 3; grid-template-columns: subgrid; align-items: baseline; }
-@media (min-width: 800px) {
-  .today-list.many { grid-template-columns: fit-content(22%) 3em 1fr fit-content(22%) 3em 1fr; }
-  .today-list.many li:nth-child(odd) .status { padding-right: 32px; }
-}
-.today-list .name { display: flex; align-items: center; gap: 10px; word-break: break-all; }
-.today-list i { width: 10px; height: 10px; flex: none; }
-.today-list .count { text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
-.today-list .status { color: var(--faint); }
-.today-list .done, .today-list b { color: var(--ink); font-weight: 500; }
+/* The calendar: two players side by side, each a column of days under a calendar tab, with the
+   scores between them. The same three columns run from the tabs down through every week. */
+.cal { margin-top: 18px; }
+.cal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); column-gap: 12px; }
 
-/* Week / Month / Year on the left, the step back and forward through them on the right */
-.controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; margin-top: 20px; font-size: 12px; }
-.kinds, .step { display: flex; align-items: center; gap: 18px; }
-.step { gap: 10px; }
-.step #period { color: var(--ink); }
-.controls .step button { font-size: 18px; line-height: 1; padding: 2px 8px 4px; }
-.controls .step button:disabled { opacity: 0.25; cursor: default; }
-.controls button {
-  font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
-  background: none; border: 0; padding: 4px 0; cursor: pointer; border-bottom: 2px solid transparent;
+.cal-tab {
+  position: relative; display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 14px 10px; border: 2px solid var(--ink); border-radius: 14px 14px 0 0;
 }
-.controls button:hover { color: var(--ink); }
-.controls button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--red); }
-.controls button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.lead { margin: 14px 0 0; font-size: 12px; color: var(--faint); max-width: 60em; }
-
-.plot { position: relative; margin-top: 40px; }
-svg { display: block; width: 100%; height: auto; overflow: visible; }
-svg text { font-family: "IBM Plex Mono", ui-monospace, monospace; font-style: italic; letter-spacing: 0.12em; fill: var(--ink); }
-.tooltip {
-  position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--ink);
-  padding: 8px 10px; font-size: 11px; white-space: nowrap; opacity: 0; z-index: 2;
+.cal-tab::before, .cal-tab::after {
+  content: ""; position: absolute; top: -10px; width: 12px; height: 18px;
+  border: 2px solid var(--ink); border-radius: 8px; background: var(--paper);
 }
-.tooltip .row { display: flex; align-items: center; gap: 8px; }
-.tooltip i { width: 10px; height: 10px; display: inline-block; }
+.cal-tab::before { left: 22%; }
+.cal-tab::after { right: 22%; }
+.cal-tab .line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
+.cal-name { font-size: 13px; font-style: normal; font-weight: 600; word-break: break-all; }
+.cal-pick {
+  font: inherit; font-size: 13px; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit;
+  color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--ink); padding: 0 2px; max-width: 100%; cursor: pointer;
+}
+.cal-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cal-streak { font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.cal-streak.risk { color: var(--risk); }
+.cal-today { font-size: 10px; }
+.cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 10px; text-align: center; color: var(--faint); }
+.cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding-bottom: 12px; }
+.cal-score b { font-size: 30px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+.cal-score span { font-size: 9px; color: var(--faint); }
 
-.bubbles { margin-top: 28px; }
-.stamp, .sources { font-size: 10px; color: var(--faint); letter-spacing: 0.08em; }
-.sources { margin-top: 64px; text-transform: none; }
+/* A month is one page. Turning to another lifts this page up over the binding (later) or drops the
+   other one down onto it (earlier); both pages sit in the same grid cell while that happens. */
+.cal-stage { display: grid; perspective: 1800px; }
+.cal-page { grid-area: 1 / 1; background: var(--paper); }
+.cal-up, .cal-down { transform-origin: 50% 0; z-index: 2; backface-visibility: hidden; animation: 620ms cubic-bezier(0.45, 0, 0.2, 1) forwards; }
+.cal-up { animation-name: cal-up; }
+.cal-down { animation-name: cal-down; }
+@keyframes cal-up { from { transform: rotateX(0deg); filter: brightness(1); } to { transform: rotateX(100deg); filter: brightness(0.8); } }
+@keyframes cal-down { from { transform: rotateX(100deg); filter: brightness(0.8); } to { transform: rotateX(0deg); filter: brightness(1); } }
+@media (prefers-reduced-motion: reduce) { .cal-up, .cal-down { animation: none; } .cal-up { visibility: hidden; } }
+
+.cal-band { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; background: var(--ink-strong); color: var(--paper); font-size: 11px; }
+.cal-band .title { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.cal-band .title b { font-style: normal; font-weight: 600; letter-spacing: 0.24em; }
+.cal-band .title span { font-size: 9px; opacity: 0.85; }
+.cal-nav { font: inherit; font-size: 20px; line-height: 1; color: var(--paper); background: none; border: 0; padding: 6px 12px; min-width: 44px; min-height: 36px; cursor: pointer; }
+.cal-nav:disabled { opacity: 0.3; cursor: default; }
+.cal-nav:focus-visible { outline: 2px solid var(--paper); outline-offset: -2px; }
+
+.cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.cal-day { display: flex; justify-content: center; }
+.cal-week { display: flex; align-items: center; justify-content: center; font-size: 17px; letter-spacing: 0; }
+.cal-week.live { border: 1px dashed var(--ink); }
+.cal-week b { font-style: normal; font-weight: 600; color: var(--ink-strong); }
+.cal-week span { font-style: normal; color: var(--faint); }
+.cal-end { height: 14px; border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 14px 14px; }
+
+/* A day: shaded by its points like GitHub's graph. Hover, tap or tab to one for the details. */
+.cal-dot { position: relative; display: block; width: 100%; max-width: 30px; aspect-ratio: 1; border-radius: 50%; outline: none; }
+.cal-dot.none { border: 1.5px solid rgba(85, 82, 75, 0.4); }
+.cal-dot.today { border: 2px dashed var(--ink); }
+.cal-dot.later { border: 1px dotted rgba(85, 82, 75, 0.45); }
+.cal-dot.blank { visibility: hidden; }
+.cal-dot:focus-visible { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink-strong); }
+/* Not laid out at all until shown, so the hidden ones can't widen the page */
+.cal-tip {
+  display: none; position: absolute; bottom: calc(100% + 8px); z-index: 5;
+  white-space: nowrap; padding: 6px 9px; background: var(--paper); border: 1px solid var(--ink-strong);
+  font-size: 10px; letter-spacing: 0.08em; color: var(--ink-strong); pointer-events: none;
+}
+.cal-tip.at-start { left: 0; }
+.cal-tip.at-end { right: 0; }
+.cal-dot:hover .cal-tip, .cal-dot:focus .cal-tip { display: block; }
+
+.key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin: 22px 0 0; font-size: 10px; color: var(--faint); }
+.key-scale { display: flex; align-items: center; gap: 6px; }
+.key-scale i { width: 12px; height: 12px; border-radius: 50%; }
+.key-scale .k0 { border: 1.5px solid rgba(85, 82, 75, 0.4); }
+.key-scale .k1 { background: rgba(85, 82, 75, 0.3); }
+.key-scale .k2 { background: rgba(85, 82, 75, 0.52); }
+.key-scale .k3 { background: rgba(85, 82, 75, 0.76); }
+.key-scale .k4 { background: rgb(85, 82, 75); }
+
+.sources { margin-top: 48px; font-size: 10px; color: var(--faint); letter-spacing: 0.08em; text-transform: none; }
 .sources b { font-weight: 500; text-transform: uppercase; }
-.error { padding: 60px 0; text-align: center; color: var(--faint); }
+
+@media (max-width: 600px) {
+  main { padding: 28px 12px 48px; }
+  .cal-grid { grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); column-gap: 6px; }
+  .cal-days { gap: 3px; padding: 8px 5px; }
+  .cal-letters { padding: 8px 5px; }
+  .cal-tab { padding: 14px 8px 8px; }
+  .cal-score b { font-size: 17px; }
+  .cal-week { font-size: 13px; }
+  .cal-tip { white-space: normal; width: max-content; max-width: 160px; }
+  .cal-name, .cal-pick { font-size: 11px; letter-spacing: 0.06em; }
+}
