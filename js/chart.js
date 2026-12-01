@@ -1,18 +1,24 @@
 import { state, duelPair, colorOf } from "./state.js";
 import { METRICS } from "./stats.js";
-import { $, dt, fmt, localToday } from "./util.js";
+import { $, dt, fmt, iso, localToday } from "./util.js";
 
-// The past year under the calendar, for the two players on it, scored the way picked at the top right. Like the
-// original chart, the line is a 7-day daily average, so the shape stays readable over a year; in days mode it's how
-// many of the last 7 days had any contribution. Hovering shows that one day's own numbers. The left player is the
-// hatched area, the right the line. The month the calendar is showing is shaded; a click turns the calendar there.
+// This calendar year under the calendar, January 1 to December 31, for the two players on it, scored the way picked
+// at the top right. The line runs up to today; the rest of the year is still to come. Like the original chart, the
+// line is a 7-day daily average, so the shape stays readable over a year; in days mode it's how many of the last 7
+// days had any contribution. Hovering shows that one day's own numbers. The left player is the hatched area, the
+// right the line. The month the calendar is showing is shaded.
 
 const n = v => v.toLocaleString("en-US");
 
 export function drawChart(onPickMonth) {
   const sides = duelPair().filter(Boolean);
   const { data } = state, metric = METRICS[state.metric], days = state.metric === "days";
-  const rows = data.slice(-365), first = data.length - rows.length;
+  // Every date of this year, and the loaded days among them (the loaded year always reaches back past January 1)
+  const now = new Date(), year = now.getFullYear(), yearDays = [];
+  for (let d = new Date(year, 0, 1); d.getFullYear() === year; d = new Date(year, d.getMonth(), d.getDate() + 1)) yearDays.push(iso(d));
+  const first = data.findIndex(r => r.date >= yearDays[0]);
+  const rows = data.slice(first).filter(r => r.date <= yearDays.at(-1));
+  const len = yearDays.length, off = yearDays.indexOf(rows[0].date); // rows[i] is day off + i of the year
   const idx = sides.map(u => state.players.indexOf(u));
   const colors = sides.map((u, side) => colorOf(u, side));
   // Each day's point: the 7 days ending on it (reaching back before the year where there's data), averaged,
@@ -22,14 +28,15 @@ export function drawChart(onPickMonth) {
     for (let j = Math.max(0, first + i - 6); j <= first + i; j++) { sum += metric.of(data[j].counts[s]); k++; }
     return days ? sum : sum / k;
   }));
-  $("trend-title").textContent = `Past year · ${metric.chart}`;
+  $("trend-title").textContent = `${year} · ${metric.chart}`;
 
   const W = Math.max(320, $("chart").clientWidth || 980);
   const small = W < 600;
   const fs = small ? 10 : 11;
   const m = { t: small ? 84 : 96, r: 8, b: 36, l: 8 };
   const iw = W - m.l - m.r, ih = (small ? 300 : 420) - m.t - m.b;
-  const x = i => m.l + (i / Math.max(1, rows.length - 1)) * iw;
+  const xAt = k => m.l + (k / (len - 1)) * iw; // day k of the year
+  const x = i => xAt(off + i);                  // the loaded day rows[i]
 
   // Annotations are laid out first: if they need more than one row, the plot moves down to make room
   const labels = placeLabels(rows, vals, sides, x, W, fs);
@@ -42,12 +49,12 @@ export function drawChart(onPickMonth) {
   const base = m.t + ih;
   const path = s => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[s]).toFixed(1)}`).join("");
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Past year, ${metric.chart}: ${sides[0].name} as a hatched area${sides[1] ? ` and ${sides[1].name} as a line` : ""}">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${year} so far, ${metric.chart}: ${sides[0].name} as a hatched area${sides[1] ? ` and ${sides[1].name} as a line` : ""}">`;
   svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <line x1="0" y1="0" x2="0" y2="9" stroke="${colors[0]}" stroke-opacity="0.35" stroke-width="1"/></pattern></defs>`;
 
-  // The calendar's month, shaded behind the lines
-  const now = new Date(), shown = new Date(now.getFullYear(), now.getMonth() - state.monthsBack, 1);
+  // The calendar's month, shaded behind the lines (when it's a month of this year)
+  const shown = new Date(now.getFullYear(), now.getMonth() - state.monthsBack, 1);
   const inShown = rows.map((r, i) => { const d = dt(r.date); return d.getFullYear() === shown.getFullYear() && d.getMonth() === shown.getMonth() ? i : -1; }).filter(i => i >= 0);
   if (inShown.length) {
     const x0 = x(inShown[0]), x1 = x(inShown.at(-1));
@@ -60,16 +67,19 @@ export function drawChart(onPickMonth) {
   svg += `<path d="${lineL}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="url(#hatch)"/>`;
   svg += `<path d="${lineL}" fill="none" stroke="${colors[0]}" stroke-width="2.5" stroke-linejoin="round"/>`;
   if (sides[1]) svg += `<path d="${path(1)}" fill="none" stroke="${colors[1]}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // The rest of the year, still to come: a dashed line along the bottom
+  if (off + rows.length < len)
+    svg += `<line x1="${x(rows.length - 1)}" x2="${xAt(len - 1)}" y1="${base}" y2="${base}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 4" opacity="0.6"/>`;
 
-  // Months along the bottom (every other one on a phone). One right at either edge lines up inward to stay whole.
-  // The calendar's month is always named, in bold, under its shading.
-  // On a phone, where only every other month fits, the months either side of it step aside to make room.
-  rows.forEach((r, i) => {
-    const d = dt(r.date), apart = (d.getFullYear() - shown.getFullYear()) * 12 + d.getMonth() - shown.getMonth();
+  // Months along the bottom, the whole year (every other one on a phone). One right at either edge lines up inward
+  // to stay whole. The calendar's month is always named, in bold, under its shading; on a phone, where only every
+  // other month fits, the months either side of it step aside to make room.
+  yearDays.forEach((date, k) => {
+    const d = dt(date), apart = (d.getFullYear() - shown.getFullYear()) * 12 + d.getMonth() - shown.getMonth();
     const isShown = apart === 0;
     if (d.getDate() === 1 && (!small || isShown || (d.getMonth() % 2 === 0 && Math.abs(apart) !== 1))) {
-      const anchor = x(i) > W - 20 ? "end" : x(i) < 20 ? "start" : "middle";
-      svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${anchor}" font-size="${fs}"${isShown ? ' font-weight="600" style="fill: var(--ink-strong)"' : ""}>${fmt(r.date, { month: "short" })}</text>`;
+      const anchor = xAt(k) > W - 20 ? "end" : xAt(k) < 20 ? "start" : "middle";
+      svg += `<text x="${xAt(k)}" y="${H - 8}" text-anchor="${anchor}" font-size="${fs}"${isShown ? ' font-weight="600" style="fill: var(--ink-strong)"' : ""}>${fmt(date, { month: "short" })}</text>`;
     }
   });
 
@@ -96,7 +106,8 @@ export function drawChart(onPickMonth) {
   const at = e => {
     const p = el.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
     const loc = p.matrixTransform(el.getScreenCTM().inverse());
-    return Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
+    // The day of the year under the pointer, as a loaded day; past today it's today, the last one there is
+    return Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (len - 1)) - off));
   };
   const pinnedAt = () => rows.findIndex(r => r.date === pinned);
 
