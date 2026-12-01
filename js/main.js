@@ -1,11 +1,16 @@
-// Wires the page together: loads the data and draws the calendar, and refreshes both every 5 minutes.
-// Each part of the page lives in its own module; there's no build step, so the browser loads these files as they are.
+// Wires the page together: loads the data, draws the calendar and the past-year chart under it, and refreshes
+// every 5 minutes. Each part of the page lives in its own module; there's no build step, so the browser loads
+// these files as they are.
 import { REFRESH_MS } from "./config.js";
 import { METRICS } from "./stats.js";
 import { state, setMetric } from "./state.js";
 import { load } from "./data.js";
-import { drawCalendar, initCalendar, isTurning } from "./calendar.js";
+import { drawCalendar, initCalendar, isTurning, goToMonth } from "./calendar.js";
+import { drawChart } from "./chart.js";
 import { $, fmt, list, localToday } from "./util.js";
+
+// The chart follows the calendar: its shading marks the calendar's month, and a click on it turns the calendar
+const chart = () => drawChart(goToMonth);
 
 function render() {
   const today = localToday();
@@ -14,6 +19,7 @@ function render() {
   $("status").textContent = state.missing.length ? `Couldn't load ${list(state.missing)}.` : "";
   // A page turn in progress redraws when it finishes, with whatever data is newest then
   if (!isTurning()) drawCalendar();
+  chart();
 }
 
 async function refresh() {
@@ -32,7 +38,7 @@ async function refresh() {
   render();
 }
 
-// Score by: Points / Contributions / Days
+// Score by: Contributions / Points / Days, with a line under the switch saying how the chosen one works
 const metricButtons = document.querySelectorAll(".metric button");
 const showMetric = () => {
   metricButtons.forEach(b => b.setAttribute("aria-pressed", b.dataset.metric === state.metric));
@@ -41,10 +47,13 @@ const showMetric = () => {
 metricButtons.forEach(b => b.addEventListener("click", () => {
   setMetric(b.dataset.metric);
   showMetric();
-  if (state.data && !isTurning()) drawCalendar();
+  if (!state.data) return;
+  if (!isTurning()) drawCalendar();
+  chart();
 }));
 showMetric();
 
-initCalendar();
+initCalendar(chart);
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.data && chart(), 150); });
 refresh();
 setInterval(refresh, REFRESH_MS);

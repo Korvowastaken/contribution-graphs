@@ -117,9 +117,12 @@ export function drawCalendar() {
     <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;
 }
 
-function turn(dir) {
-  const from = state.monthsBack, to = from - dir;
-  if (turning || (dir < 0 && !canGoBack(from)) || (dir > 0 && from === 0)) return;
+// Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.
+// `changed` runs once the calendar shows something new, so the chart below can follow it.
+let changed = () => {};
+export function goToMonth(to) {
+  const from = state.monthsBack, dir = to < from ? 1 : -1;
+  if (turning || to === from || to < 0 || !canGoBack(to - 1)) return;
   const hadFocus = !!document.activeElement?.closest?.(".cal-nav"); // redrawing the page drops focus, so note it first
   turning = { from, to };
   drawCalendar();
@@ -127,6 +130,7 @@ function turn(dir) {
     state.monthsBack = to;
     turning = null;
     drawCalendar();
+    changed();
     // Keep the keyboard where it was: on the same arrow, or the other one if this end is reached
     if (hadFocus) {
       const navs = [...$("cal").querySelectorAll(".cal-nav")];
@@ -135,16 +139,18 @@ function turn(dir) {
   }, TURN_MS);
 }
 
-export function initCalendar() {
+export function initCalendar(onChange) {
+  changed = onChange;
   $("cal").addEventListener("click", e => {
     const b = e.target.closest(".cal-nav");
-    if (b && !b.disabled) turn(+b.dataset.dir);
+    if (b && !b.disabled) goToMonth(state.monthsBack - +b.dataset.dir);
   });
   $("cal").addEventListener("change", e => {
     const sel = e.target.closest(".cal-pick");
     if (!sel) return;
     setDuel(+sel.dataset.side, sel.value);
     drawCalendar();
+    changed();
     $("cal").querySelector(`.cal-pick[data-side="${sel.dataset.side}"]`)?.focus();
   });
 }

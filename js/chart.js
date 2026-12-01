@@ -1,0 +1,162 @@
+import { state, duelPair, colorOf } from "./state.js";
+import { METRICS } from "./stats.js";
+import { $, dt, fmt } from "./util.js";
+
+// The past year under the calendar, for the two players on it: each point is that player's total for the 7 days
+// ending that day, scored the way picked at the top right. The left player is the hatched area, the right the line.
+// The month the calendar is showing is shaded; clicking the chart turns the calendar to the month clicked.
+
+const n = v => v.toLocaleString("en-US");
+
+export function drawChart(onPickMonth) {
+  const sides = duelPair().filter(Boolean);
+  const { data } = state, metric = METRICS[state.metric];
+  const rows = data.slice(-365), first = data.length - rows.length;
+  const idx = sides.map(u => state.players.indexOf(u));
+  const colors = sides.map((u, side) => colorOf(u, side));
+  // Each day's value: the 7 days ending on it, reaching back before the year where there's data
+  const vals = rows.map((_, i) => idx.map(s => {
+    let sum = 0;
+    for (let j = Math.max(0, first + i - 6); j <= first + i; j++) sum += metric.of(data[j].counts[s]);
+    return sum;
+  }));
+  $("trend-title").textContent = `Past year · ${metric.unit} per week`;
+
+  const W = Math.max(320, $("chart").clientWidth || 980);
+  const small = W < 600;
+  const fs = small ? 10 : 11;
+  const m = { t: small ? 84 : 96, r: 8, b: 36, l: 8 };
+  const iw = W - m.l - m.r, ih = (small ? 300 : 420) - m.t - m.b;
+  const x = i => m.l + (i / Math.max(1, rows.length - 1)) * iw;
+
+  // Annotations are laid out first: if they need more than one row, the plot moves down to make room
+  const labels = placeLabels(rows, vals, sides, x, W, fs);
+  const bandH = 3 * (fs + 3) + 12;
+  m.t += Math.max(0, ...labels.map(l => l.row)) * bandH;
+  const H = m.t + ih + m.b;
+
+  const max = Math.max(1, ...vals.flat()) * 1.05;
+  const y = v => m.t + ih - (v / max) * ih;
+  const base = m.t + ih;
+  const path = s => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v[s]).toFixed(1)}`).join("");
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${metric.unit} per week over the past year, ${sides[0].name} as a hatched area${sides[1] ? ` and ${sides[1].name} as a line` : ""}">`;
+  svg += `<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="9" stroke="${colors[0]}" stroke-opacity="0.35" stroke-width="1"/></pattern></defs>`;
+
+  // The calendar's month, shaded behind the lines
+  const now = new Date(), shown = new Date(now.getFullYear(), now.getMonth() - state.monthsBack, 1);
+  const inShown = rows.map((r, i) => { const d = dt(r.date); return d.getFullYear() === shown.getFullYear() && d.getMonth() === shown.getMonth() ? i : -1; }).filter(i => i >= 0);
+  if (inShown.length) {
+    const x0 = x(inShown[0]), x1 = x(inShown.at(-1));
+    svg += `<rect x="${x0 - 2}" y="${m.t - 8}" width="${Math.max(4, x1 - x0 + 4)}" height="${base - m.t + 8}" fill="rgba(85, 82, 75, 0.1)"/>`;
+  }
+
+  // Left player: the hatched area, with its line; right player: a line on top
+  const lineL = path(0);
+  svg += `<path d="${lineL}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="${colors[0]}" fill-opacity="0.08"/>`;
+  svg += `<path d="${lineL}L${x(rows.length - 1)},${base}L${x(0)},${base}Z" fill="url(#hatch)"/>`;
+  svg += `<path d="${lineL}" fill="none" stroke="${colors[0]}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  if (sides[1]) svg += `<path d="${path(1)}" fill="none" stroke="${colors[1]}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  // Months along the bottom (every other one on a phone). One right at either edge lines up inward to stay whole.
+  rows.forEach((r, i) => {
+    if (dt(r.date).getDate() === 1 && (!small || dt(r.date).getMonth() % 2 === 0)) {
+      const anchor = x(i) > W - 20 ? "end" : x(i) < 20 ? "start" : "middle";
+      svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${anchor}" font-size="${fs}">${fmt(r.date, { month: "short" })}</text>`;
+    }
+  });
+
+  // Annotations: labels in rows above the plot, joined to their point by dotted leaders.
+  // Labels in a row share a bottom edge, so a leader running sideways passes under the others' text, not through it.
+  const lh = fs + 3;
+  labels.forEach(l => {
+    const ny = y(l.v);
+    const labelBottom = fs + 2 + l.row * bandH + 2 * lh + 6, top = labelBottom - 6 - (l.text.length - 1) * lh;
+    const anchor = l.x1 <= l.nx + 0.5 ? "end" : l.x0 >= l.nx - 0.5 ? "start" : "middle";
+    const tx = anchor === "end" ? l.x1 : anchor === "start" ? l.x0 : (l.x0 + l.x1) / 2;
+    if (l.nx < l.x0 || l.nx > l.x1)
+      svg += `<line x1="${l.nx > l.x1 ? l.x1 + 4 : l.x0 - 4}" x2="${l.nx}" y1="${labelBottom}" y2="${labelBottom}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/>`;
+    svg += `<line x1="${l.nx}" x2="${l.nx}" y1="${labelBottom}" y2="${ny - 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/>`;
+    l.text.forEach((t, j) => svg += `<text x="${tx}" y="${top + j * lh}" text-anchor="${anchor}" font-size="${fs}">${t}</text>`);
+  });
+
+  svg += `<line id="xhair" y1="${m.t}" y2="${base}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
+  svg += `<rect id="hit" x="${m.l}" y="0" width="${iw}" height="${H}" fill="transparent" style="cursor: pointer"/></svg>`;
+  $("chart").innerHTML = svg;
+
+  const el = $("chart").querySelector("svg"), tip = $("tooltip"), xh = $("xhair"), plot = $("chart").parentElement;
+  // Hidden, the details box is taken out of the layout entirely, so a stale position can't widen the page
+  const hide = () => { tip.style.display = "none"; xh.setAttribute("opacity", 0); };
+  hide();
+  const at = e => {
+    const p = el.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const loc = p.matrixTransform(el.getScreenCTM().inverse());
+    return Math.max(0, Math.min(rows.length - 1, Math.round(((loc.x - m.l) / iw) * (rows.length - 1))));
+  };
+  const show = e => {
+    const i = at(e), cx = x(i);
+    xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
+    tip.innerHTML = `<div>Week to ${fmt(rows[i].date, { weekday: "short", month: "short", day: "numeric" })}</div>` +
+      sides.map((u, s) => `<div class="row"><i style="background:${colors[s]}"></i>${u.name}: ${n(vals[i][s])} ${metric.unit}</div>`).join("");
+    tip.style.display = "block";
+    const pb = plot.getBoundingClientRect(), sb = el.getBoundingClientRect();
+    const px = sb.left - pb.left + (cx / W) * sb.width, tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, px + 12 + tw > pb.width ? px - tw - 12 : px + 12) + "px";
+    tip.style.top = (m.t / W * sb.width) + "px";
+  };
+  const hit = $("hit");
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+  // Clicking turns the calendar to the month clicked
+  hit.addEventListener("click", e => {
+    const d = dt(rows[at(e)].date);
+    onPickMonth((now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth());
+  });
+}
+
+// Picks the annotations (each player's busiest week, and the week with the widest gap between them) and gives
+// each label a row and an x range. A label takes the spot nearest its point that clears every label and sideways
+// leader in its row and every leader dropping from the rows above; if its row has no such spot, it tries the next.
+function placeLabels(rows, vals, sides, x, W, fs) {
+  const notes = [];
+  sides.forEach((u, s) => {
+    let bi = 0; vals.forEach((v, i) => { if (v[s] > vals[bi][s]) bi = i; });
+    if (vals[bi][s] > 0) notes.push({ i: bi, v: vals[bi][s], text: [`${u.name}'s`, "busiest week", fmt(rows[bi].date)] });
+  });
+  if (sides.length > 1) {
+    const spread = v => Math.abs(v[0] - v[1]);
+    let gi = 0; vals.forEach((v, i) => { if (spread(v) > spread(vals[gi])) gi = i; });
+    if (spread(vals[gi]) > 0 && !notes.some(nt => Math.abs(nt.i - gi) < rows.length * 0.08))
+      notes.push({ i: gi, v: Math.max(...vals[gi]), text: ["Widest gap", fmt(rows[gi].date)] });
+  }
+
+  const charW = fs * 0.72, gap = 16, placed = [];
+  notes.sort((a, b) => b.v - a.v).forEach(nt => {
+    const nx = x(nt.i), bw = Math.max(...nt.text.map(t => t.length)) * charW;
+    const natural = nx > W - 120 ? nx - bw : nx < 120 ? nx : nx - bw / 2;
+    const off = x0 => Math.max(0, x0 - nx, nx - (x0 + bw));
+    // The stretch of the row's bottom edge a sideways leader runs along, from the label to its point
+    const seg = x0 => nx < x0 ? [nx, x0] : nx > x0 + bw ? [x0 + bw, nx] : null;
+    const crosses = (a, b) => a && b && a[0] < b[1] + 6 && b[0] < a[1] + 6;
+    for (let row = 0; ; row++) {
+      const inRow = placed.filter(p => p.row === row);
+      const leaders = placed.filter(p => p.row < row).map(p => p.nx);
+      const fits = x0 => x0 >= 0 && x0 + bw <= W &&
+        inRow.every(p => (x0 >= p.x1 + gap || x0 + bw <= p.x0 - gap) && !crosses(seg(x0), p.seg)) &&
+        leaders.every(lx => lx < x0 - 6 || lx > x0 + bw + 6);
+      const spots = [natural,
+        ...inRow.flatMap(p => [p.x0 - gap - bw, p.x1 + gap]),
+        ...leaders.flatMap(lx => [lx - 7 - bw, lx + 7])];
+      const best = spots.filter(fits).sort((a, b) => off(a) - off(b))[0];
+      // A fresh row takes the label unless a leader runs through it; on the fourth row, stop looking and accept an overlap
+      if (best !== undefined || row >= 3) {
+        const x0 = best !== undefined ? best : natural;
+        placed.push({ ...nt, nx, row, x0, x1: x0 + bw, seg: seg(x0) });
+        break;
+      }
+    }
+  });
+  return placed;
+}
