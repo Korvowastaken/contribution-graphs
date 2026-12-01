@@ -6,6 +6,7 @@ import { load } from "./data.js";
 import { drawScores } from "./scores.js";
 import { series, drawChart } from "./chart.js";
 import { periodOf, rowsIn, canGoBack } from "./periods.js";
+import { drawToday } from "./today.js";
 import { drawBubbles } from "./weekdays.js";
 import { $, list } from "./util.js";
 
@@ -28,6 +29,7 @@ function render() {
     (p.kind === "year" ? ", the chart drawn as a 7-day average." : ".") +
     (state.missing.length ? ` Couldn't load ${list(state.missing)}.` : "");
   $("weekdays-title").textContent = p.kind === "week" ? "Contributions by day of the week" : "Average contributions by day of the week";
+  drawToday();
   drawScores(rows);
   drawChart(rows, series(rows), p);
   drawBubbles(rows);

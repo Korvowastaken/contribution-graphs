@@ -1,10 +1,8 @@
 import { state } from "./state.js";
-import { fmt } from "./util.js";
+import { fmt, iso } from "./util.js";
 
 // The span of days on show: a calendar week (Monday to Sunday) or month, `offset` steps back from the current one,
 // or the past 365 days. Weeks and months follow the viewer's own calendar.
-const pad = v => String(v).padStart(2, "0");
-const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 export function periodOf(kind, offset) {

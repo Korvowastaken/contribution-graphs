@@ -45,6 +45,24 @@ h2 { margin-top: 72px; }
   .card .total { font-size: 30px; }
 }
 
+/* Today: a strip under the title, one line per player */
+.today { margin-top: 24px; padding: 10px 0 12px; border-top: 1px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.25); font-size: 12px; }
+.today:empty { display: none; }
+.today-head { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 8px; font-size: 10px; color: var(--faint); }
+/* Each line spans the list's columns (name, count, streak), so the columns line up across players. With many
+   players on a wide screen, the lines flow into two sets of those columns. */
+.today-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: fit-content(45%) 3em 1fr; gap: 5px 14px; }
+.today-list li { display: grid; grid-column: span 3; grid-template-columns: subgrid; align-items: baseline; }
+@media (min-width: 800px) {
+  .today-list.many { grid-template-columns: fit-content(22%) 3em 1fr fit-content(22%) 3em 1fr; }
+  .today-list.many li:nth-child(odd) .status { padding-right: 32px; }
+}
+.today-list .name { display: flex; align-items: center; gap: 10px; word-break: break-all; }
+.today-list i { width: 10px; height: 10px; flex: none; }
+.today-list .count { text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
+.today-list .status { color: var(--faint); }
+.today-list .done, .today-list b { color: var(--ink); font-weight: 500; }
+
 /* Week / Month / Year on the left, the step back and forward through them on the right */
 .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; margin-top: 20px; font-size: 12px; }
 .kinds, .step { display: flex; align-items: center; gap: 18px; }
