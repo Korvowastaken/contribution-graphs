@@ -1,3 +1,4 @@
+import { RISK_HOURS } from "./config.js";
 import { state, duelPair, setDuel, colorOf } from "./state.js";
 import { points, streaks, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
@@ -8,7 +9,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 // picked at the top right (state.metric); the shading stays the same whichever it is.
 
 const ALPHA = [0, 0.3, 0.52, 0.76, 1];
-const TURN_MS = 640;
+const TURN_MS = 720; // a little longer than the turn itself (700ms in style.css), so it always finishes first
 const rgb = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(", ");
 const n = v => v.toLocaleString("en-US");
 const plural = (v, word) => `${n(v)} ${word}${v === 1 ? "" : "s"}`;
@@ -17,18 +18,28 @@ const BLANK = `<span class="cal-day"><span class="cal-dot blank"></span></span>`
 let turning = null; // { from, to } in months back, while a page turns
 export const isTurning = () => !!turning;
 
+// GitHub's public graph, the one the data comes from, starts each day at midnight UTC. East of UTC a new day begins
+// earlier than that, so for a few hours there's no data for today yet even if someone has contributed. This is when
+// it arrives, on the viewer's clock (3:00 AM in UTC+3).
+const githubDayStarts = () => {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+};
+
 const monthStart = back => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() - back, 1); };
 // An earlier month is there to turn to while it still overlaps the loaded year
 const canGoBack = back => { const f = monthStart(back); return iso(new Date(f.getFullYear(), f.getMonth(), 0)) >= state.data[0].date; };
 
-// One month's page. Returns its markup and each side's score for the month.
-function page(back, sides, turnClass) {
+// One month, in the parts the calendar is made of: each player's page (a row of days per week and the bottom edge),
+// the middle (the month's name and each week's score), and the arrows that sit on the dark band either side.
+// Also each side's score for the month.
+function page(back, sides) {
   const first = monthStart(back), y = first.getFullYear(), m = first.getMonth();
   const last = new Date(y, m + 1, 0), today = localToday(), score = METRICS[state.metric].of;
   const idx = sides.map(u => u && state.players.indexOf(u));
   const colors = sides.map((u, side) => u && colorOf(u, side));
   const pts = [0, 0], contrib = [0, 0], active = [0, 0];
-  let rows = "";
+  const dayRows = [[], []], weeks = [];
 
   for (let mon = new Date(y, m, 1 - (first.getDay() + 6) % 7); mon <= last; mon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7)) {
     const days = Array.from({ length: 7 }, (_, k) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + k));
@@ -39,7 +50,7 @@ function page(back, sides, turnClass) {
       const date = iso(day), r = state.byDate.get(date), c = r ? r.counts[idx[side]] : 0;
       if (date === today) live = true;
       if (r) { counted = true; week[side] += score(c); pts[side] += score(c); contrib[side] += c; active[side] += c ? 1 : 0; }
-      if (!c && date === today) return dot("today", date, u.name, "Today", "nothing yet", side);
+      if (!c && date === today) return dot("today", date, u.name, "Today", r ? "nothing yet" : `on GitHub from ${githubDayStarts()}`, side);
       if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
       const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
       if (!c) return dot("none", date, u.name, when, "nothing", side);
@@ -51,29 +62,26 @@ function page(back, sides, turnClass) {
     const shown = !counted ? `<span>·</span>`
       : !sides[1] ? `<b>${n(a)}</b>`
       : `${a >= b ? `<b>${n(a)}</b>` : `<span>${n(a)}</span>`} <span>–</span> ${b >= a ? `<b>${n(b)}</b>` : `<span>${n(b)}</span>`}`;
-    const won = counted && !live && sides[1] && a !== b ? ` style="box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}"` : "";
+    const won = counted && !live && sides[1] && a !== b ? `; box-shadow: inset 0 -3px 0 ${colors[a > b ? 0 : 1]}` : "";
     const long = (n(a) + n(b)).length > 5 ? " long" : ""; // big contribution counts get smaller type to fit
-    rows += `<div class="cal-grid">
-      <div class="cal-days">${cells[0]}</div>
-      <div class="cal-week${live ? " live" : ""}${long}"${won}>${shown}</div>
-      <div class="cal-days">${cells[1]}</div>
-    </div>`;
+    cells.forEach((c, side) => dayRows[side].push(`<div class="cal-days">${c}</div>`));
+    weeks.push((row, extra) => `<div class="cal-week${live ? " live" : ""}${long}${extra}" style="grid-column: 2; grid-row: ${row}${won}">${shown}</div>`);
   }
 
   const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   // Under the month's name, the count the score isn't already showing
   const [what, tally] = state.metric === "contributions" ? ["active days", active] : ["contributions", contrib];
   const totals = sides[1] ? `${n(tally[0])} – ${n(tally[1])} ${what}` : `${n(tally[0])} ${what}`;
-  return { pts, short: first.toLocaleDateString("en-US", { month: "short" }), html: `
-    <div class="cal-page${turnClass ? " " + turnClass : ""}">
-      <div class="cal-band">
-        <button type="button" class="cal-nav" data-dir="-1" aria-label="Earlier month"${canGoBack(back) ? "" : " disabled"}>‹</button>
-        <span class="title"><b>${title}</b><span>${totals}</span></span>
-        <button type="button" class="cal-nav" data-dir="1" aria-label="Later month"${back > 0 ? "" : " disabled"}>›</button>
-      </div>
-      ${rows}
-      <div class="cal-grid"><div class="cal-end"></div><span></span><div class="cal-end"></div></div>
-    </div>` };
+  const arrow = side => side
+    ? `<button type="button" class="cal-nav" data-dir="1" aria-label="Later month"${back > 0 ? "" : " disabled"}>›</button>`
+    : `<button type="button" class="cal-nav" data-dir="-1" aria-label="Earlier month"${canGoBack(back) ? "" : " disabled"}>‹</button>`;
+  return {
+    back, pts, weeks, rows: weeks.length,
+    short: first.toLocaleDateString("en-US", { month: "short" }),
+    middle: extra => `<div class="cal-band-mid${extra}" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
+    band: s => `<div class="cal-band-side${s ? " right" : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1">${arrow(s)}</div>`,
+    side: s => `${dayRows[s].join("")}<div class="cal-end"></div>`,
+  };
 }
 
 // A day: hover, tap or tab to it and its details show, on both players' sides at once; click it to keep them
@@ -90,32 +98,54 @@ function tab(u, side) {
   const s = state.players.indexOf(u), c = rgb(colorOf(u, side));
   const { current } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
   const bg = `background: rgba(${c}, 0.2)`; // a plain tint, so the writing on the tab stays easy to read
+  // At risk only near the end of the day: nothing in yet, and RISK_HOURS or fewer left before midnight
+  const now = new Date(), hoursLeft = 24 - now.getHours() - now.getMinutes() / 60;
+  const risk = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
   const name = state.players.length > 2
     ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
         `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
-      <span class="line">${name}<span class="cal-streak${!today && current ? " risk" : ""}">streak ${current}${!today && current ? " at risk" : ""}</span></span>
-      <span class="cal-today">${today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
+      <span class="line">${name}<span class="cal-streak${risk ? " risk" : ""}">streak ${current}${risk ? " at risk" : ""}</span></span>
+      <span class="cal-today">${!row ? `GitHub shows today from ${githubDayStarts()}` : today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
     </div>${letters}</div>`;
 }
 
+// The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
+// the middle with the week scores, and across the top the dark band (the arrows either side, the month's name in the
+// middle). Each page spans its rows under the band and lines them up with the sheet's (a subgrid), so the days and
+// the week scores stay level. Turning a month turns only the two pages, hinged on the band's bottom edge like a wall
+// calendar's binding; the band and the middle stay put, and the middle fades in the month being turned to.
+let lastShown = null; // the month the middle showed last time, so it only fades in when it changes
 export function drawCalendar() {
   const sides = duelPair(), back = state.monthsBack;
-  let pages;
-  if (!turning) pages = [page(back, sides, "")];
-  // Later: this month's page lifts away over the binding. Earlier: the earlier page drops down onto it.
-  else if (turning.to < turning.from) pages = [page(turning.to, sides, ""), page(turning.from, sides, "cal-up")];
-  else pages = [page(turning.from, sides, ""), page(turning.to, sides, "cal-down")];
-  const shown = pages.find((_, k) => !turning || (turning.to < turning.from ? k === 0 : k === 1));
+  // Later: each side's page lifts away over the binding. Earlier: the earlier page drops down onto it.
+  // The page beneath (cal-under) takes the turning page's shadow.
+  const layers = !turning ? [[back, ""]]
+    : turning.to < turning.from ? [[turning.to, "cal-under"], [turning.from, "cal-up"]]
+    : [[turning.from, "cal-under"], [turning.to, "cal-down"]];
+  const pages = layers.map(([b, cls]) => ({ ...page(b, sides), cls }));
+  const shown = pages.find(p => p.back === (turning ? turning.to : back));
+  const fade = lastShown !== null && lastShown !== shown.back ? " cal-fade" : "";
+  lastShown = shown.back;
+  const tall = Math.max(...pages.map(p => p.rows));
+  const sidePages = s => pages.map(p =>
+    `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 2 / span ${p.rows + 1}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
+  const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
       ${tab(sides[0], 0)}
-      <div class="cal-score"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
+      <div class="cal-score${fade}"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
       ${tab(sides[1], 1)}
     </div>
-    <div class="cal-stage">${pages.map(p => p.html).join("")}</div>`;
+    <div class="cal-sheet${turning ? (turning.to < turning.from ? " turning-up" : " turning-down") : ""}" style="grid-template-rows: auto repeat(${tall}, auto) auto">
+      ${shown.band(0)}${shown.middle(fade)}${shown.band(1)}
+      ${sidePages(0)}
+      ${shown.weeks.map((w, k) => w(k + 2, fade)).join("")}
+      ${sidePages(1)}
+    </div>`;
+  glideHeight($("cal").querySelector(".cal-sheet"), before);
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 
   // The key under the calendar: each step half the left player's color and half the right's, as bright as the days
@@ -123,6 +153,20 @@ export function drawCalendar() {
   const step = a => tones.length > 1
     ? `linear-gradient(90deg, rgba(${tones[0]}, ${a}) 50%, rgba(${tones[1]}, ${a}) 50%)` : `rgba(${tones[0]}, ${a})`;
   $("key-scale").innerHTML = `less <i class="k0"></i>${ALPHA.slice(1).map(a => `<i style="background: ${step(a)}"></i>`).join("")} more`;
+}
+
+// When a month has a different number of weeks than the last, the sheet's height glides to its new size instead of
+// jumping, so nothing below it snaps. Growing, the extra row is revealed from the bottom; the top isn't clipped,
+// so the turning pages can still rise above it.
+function glideHeight(el, from) {
+  const to = el.offsetHeight;
+  if (!from || Math.abs(from - to) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.style.height = `${from}px`;
+  el.style.clipPath = "inset(-100vh -100vw 0 -100vw)";
+  el.getBoundingClientRect(); // start from the old height
+  el.style.transition = "height 380ms cubic-bezier(0.37, 0, 0.18, 1)";
+  el.style.height = `${to}px`;
+  el.addEventListener("transitionend", () => { el.style.height = el.style.transition = el.style.clipPath = ""; }, { once: true });
 }
 
 // Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.
