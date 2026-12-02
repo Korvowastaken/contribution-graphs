@@ -18,6 +18,14 @@ const BLANK = `<span class="cal-day"><span class="cal-dot blank"></span></span>`
 let turning = null; // { from, to } in months back, while a page turns
 export const isTurning = () => !!turning;
 
+// GitHub's public graph, the one the data comes from, starts each day at midnight UTC. East of UTC a new day begins
+// earlier than that, so for a few hours there's no data for today yet even if someone has contributed. This is when
+// it arrives, on the viewer's clock (3:00 AM in UTC+3).
+const githubDayStarts = () => {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+};
+
 const monthStart = back => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() - back, 1); };
 // An earlier month is there to turn to while it still overlaps the loaded year
 const canGoBack = back => { const f = monthStart(back); return iso(new Date(f.getFullYear(), f.getMonth(), 0)) >= state.data[0].date; };
@@ -42,7 +50,7 @@ function page(back, sides) {
       const date = iso(day), r = state.byDate.get(date), c = r ? r.counts[idx[side]] : 0;
       if (date === today) live = true;
       if (r) { counted = true; week[side] += score(c); pts[side] += score(c); contrib[side] += c; active[side] += c ? 1 : 0; }
-      if (!c && date === today) return dot("today", date, u.name, "Today", "nothing yet", side);
+      if (!c && date === today) return dot("today", date, u.name, "Today", r ? "nothing yet" : `on GitHub from ${githubDayStarts()}`, side);
       if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
       const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
       if (!c) return dot("none", date, u.name, when, "nothing", side);
@@ -92,14 +100,14 @@ function tab(u, side) {
   const bg = `background: rgba(${c}, 0.2)`; // a plain tint, so the writing on the tab stays easy to read
   // At risk only near the end of the day: nothing in yet, and RISK_HOURS or fewer left before midnight
   const now = new Date(), hoursLeft = 24 - now.getHours() - now.getMinutes() / 60;
-  const risk = !today && current > 0 && hoursLeft <= RISK_HOURS;
+  const risk = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
   const name = state.players.length > 2
     ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
         `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
       <span class="line">${name}<span class="cal-streak${risk ? " risk" : ""}">streak ${current}${risk ? " at risk" : ""}</span></span>
-      <span class="cal-today">${today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
+      <span class="cal-today">${!row ? `GitHub shows today from ${githubDayStarts()}` : today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
     </div>${letters}</div>`;
 }
 
