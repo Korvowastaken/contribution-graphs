@@ -9,3 +9,10 @@ export const REFRESH_MS = 5 * 60 * 1000;
 
 // A streak shows "at risk" when nothing's in yet today and this many hours or fewer are left before midnight
 export const RISK_HOURS = 6;
+
+// Telegram reminders (reminders/remind.mjs): the time zone the group's day runs on, and each player's Telegram
+// username, so the reminder pings them. Anyone left out is named by their GitHub username, without a ping.
+export const TIME_ZONE = "Africa/Addis_Ababa";
+export const TELEGRAM = {
+  // SammyG02: "their_telegram_username",
+};

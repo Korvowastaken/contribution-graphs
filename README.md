@@ -43,13 +43,32 @@ so serve the folder rather than opening `index.html` as a file. Any static serve
 
 On Vercel it deploys as a static site as it is.
 
+## Telegram reminders
+
+A bot can nudge the group's Telegram chat when someone has nothing in yet and the day is nearly over: at 6pm
+(when the site starts showing **at risk**) and again at 10pm, in the time zone set in `js/config.js`. It names
+whoever is behind, the streak they'd lose, and who's already in. If everyone's in, it stays quiet.
+
+It runs as a GitHub Actions job every hour ([`reminders/remind.mjs`](reminders/remind.mjs)). To set it up:
+
+1. In Telegram, message [@BotFather](https://t.me/BotFather), send `/newbot` and keep the token it gives you.
+2. Add the bot to the group, then send any message there.
+3. Find the group's ID: `TELEGRAM_BOT_TOKEN=<token> node reminders/remind.mjs --chats` (a group's ID starts with `-`).
+4. In the GitHub repo, under Settings > Secrets and variables > Actions, add the secret `TELEGRAM_BOT_TOKEN` and the
+   variable `TELEGRAM_CHAT_ID`. Without them the job is skipped, so a copy of the repo never sends anything.
+5. Try it from the Actions tab: **Telegram reminders** > Run workflow sends the current state right away.
+
+To ping people rather than just name them, add their Telegram usernames to `TELEGRAM` in `js/config.js`.
+GitHub runs hourly jobs only on the default branch, sometimes a few minutes late, and pauses them in a repo with no
+activity for 60 days.
+
 ## How it's put together
 
 | File | What it does |
 | --- | --- |
 | `index.html` | The page's structure |
 | `css/style.css` | All the styling |
-| `js/config.js` | The players, their colors, how often to refresh |
+| `js/config.js` | The players, their colors, how often to refresh, the reminders' time zone |
 | `js/main.js` | Wires everything together and refreshes every 5 minutes |
 | `js/data.js` | Fetches everyone's contributions |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
@@ -58,6 +77,7 @@ On Vercel it deploys as a static site as it is.
 | `js/chart.js` | This year's chart |
 | `js/players.js` | The players bar and + Add player |
 | `js/metric-menu.js` | The Score by drop-down |
+| `reminders/remind.mjs` | The Telegram reminders, run by `.github/workflows/reminders.yml` |
 
 ## Where the numbers come from
 
