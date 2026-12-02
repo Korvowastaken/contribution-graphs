@@ -43,24 +43,32 @@ so serve the folder rather than opening `index.html` as a file. Any static serve
 
 On Vercel it deploys as a static site as it is.
 
-## Telegram reminders
+## Telegram bot
 
-A bot can nudge the group's Telegram chat when someone has nothing in yet and the day is nearly over: at 6pm
-(when the site starts showing **at risk**) and again at 10pm, in the time zone set in `js/config.js`. It names
-whoever is behind, the streak they'd lose, and who's already in. If everyone's in, it stays quiet.
+A bot keeps the group's Telegram chat in the game. Times are in the time zone set in `js/config.js`.
 
-It runs as a GitHub Actions job every hour ([`reminders/remind.mjs`](reminders/remind.mjs)). To set it up:
+- **9am:** yesterday's scoreboard, the streaks going, and any streak that ended. On Mondays, also who won last
+  week (Monday to Sunday, as on the calendar).
+- **6pm and 10pm:** a reminder naming anyone with nothing in yet and the streak they'd lose (6pm is when the site
+  starts showing **at risk**). If everyone's in, it stays quiet.
+- **As it happens** (8am to 11pm): streak milestones (7, 14, 30, 50, 100 days and on), a new best day, and someone
+  taking the lead for the week.
+
+It runs as a GitHub Actions job every hour ([`bot/hourly.mjs`](bot/hourly.mjs)), and remembers what it has sent in
+the Actions cache, so nothing goes out twice. To set it up:
 
 1. In Telegram, message [@BotFather](https://t.me/BotFather), send `/newbot` and keep the token it gives you.
-2. Add the bot to the group, then send any message there.
-3. Find the group's ID: `TELEGRAM_BOT_TOKEN=<token> node reminders/remind.mjs --chats` (a group's ID starts with `-`).
-4. In the GitHub repo, under Settings > Secrets and variables > Actions, add the secret `TELEGRAM_BOT_TOKEN` and the
-   variable `TELEGRAM_CHAT_ID`. Without them the job is skipped, so a copy of the repo never sends anything.
-5. Try it from the Actions tab: **Telegram reminders** > Run workflow sends the current state right away.
+2. Add the bot to the group, then send `/start@<the bot's username>` there.
+3. Find the group's ID: `TELEGRAM_BOT_TOKEN=<token> node bot/hourly.mjs --chats` (a group's ID starts with `-`).
+4. In the GitHub repo, under Settings > Secrets and variables > Actions, add the repository secret
+   `TELEGRAM_BOT_TOKEN` and the repository variable `TELEGRAM_CHAT_ID`. Without them the job is skipped, so a copy of
+   the repo never sends anything.
+5. Try it from the Actions tab: **Telegram bot** > Run workflow sends a reminder, the morning scoreboard or last
+   week's result right away.
 
-To ping people rather than just name them, add their Telegram usernames to `TELEGRAM` in `js/config.js`.
-GitHub runs hourly jobs only on the default branch, sometimes a few minutes late, and pauses them in a repo with no
-activity for 60 days.
+To ping people in the reminders rather than just name them, add their Telegram usernames to `TELEGRAM` in
+`js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late, and pauses them in
+a repo with no activity for 60 days.
 
 ## How it's put together
 
@@ -68,7 +76,7 @@ activity for 60 days.
 | --- | --- |
 | `index.html` | The page's structure |
 | `css/style.css` | All the styling |
-| `js/config.js` | The players, their colors, how often to refresh, the reminders' time zone |
+| `js/config.js` | The players, their colors, how often to refresh, the bot's time zone |
 | `js/main.js` | Wires everything together and refreshes every 5 minutes |
 | `js/data.js` | Fetches everyone's contributions |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
@@ -77,7 +85,9 @@ activity for 60 days.
 | `js/chart.js` | This year's chart |
 | `js/players.js` | The players bar and + Add player |
 | `js/metric-menu.js` | The Score by drop-down |
-| `reminders/remind.mjs` | The Telegram reminders, run by `.github/workflows/reminders.yml` |
+| `bot/game.mjs` | The Telegram bot's numbers and messages |
+| `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
+| `bot/telegram.mjs` | Sending to Telegram |
 
 ## Where the numbers come from
 

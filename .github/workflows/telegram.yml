@@ -1,0 +1,48 @@
+# The Telegram bot's hourly run (bot/hourly.mjs). It only runs in a repo where the TELEGRAM_CHAT_ID variable and the
+# TELEGRAM_BOT_TOKEN secret are set (Settings > Secrets and variables > Actions); elsewhere the job is skipped.
+name: Telegram bot
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      send:
+        description: Send one message now, or run as the hourly job would
+        type: choice
+        options: [reminder, morning, week, hourly]
+        default: reminder
+
+permissions:
+  contents: read
+
+# One run at a time, so two never answer from the same saved state
+concurrency:
+  group: telegram-bot
+
+jobs:
+  run:
+    if: vars.TELEGRAM_CHAT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # What the bot has already sent, kept between runs in the Actions cache. Each run saves a new copy and the
+      # next restores the latest.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .bot-state.json
+          key: bot-state-${{ github.run_id }}
+          restore-keys: bot-state-
+      - run: node bot/hourly.mjs ${{ inputs.send && inputs.send != 'hourly' && format('--send {0}', inputs.send) || '' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+      - if: always() && hashFiles('.bot-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .bot-state.json
+          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
