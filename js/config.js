@@ -14,5 +14,6 @@ export const RISK_HOURS = 6;
 // username, so the reminder pings them. Anyone left out is named by their GitHub username, without a ping.
 export const TIME_ZONE = "Africa/Addis_Ababa";
 export const TELEGRAM = {
-  // SammyG02: "their_telegram_username",
+  korvowastaken: "korvowastaken",
+  SammyG02: "makuuna_hatata",
 };
