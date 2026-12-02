@@ -22,7 +22,7 @@ export function now(at = new Date()) {
 
 // Everyone's past year, from the same public data as the site: [{ name, days: Map(date → count) }].
 // Throws if anyone can't be loaded, so nothing is said from half the picture.
-export async function load() {
+export async function load(tries = 3) {
   return Promise.all(PLAYERS.map(async name => {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -30,7 +30,7 @@ export async function load() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return { name, days: new Map((await r.json()).contributions.map(c => [c.date, c.count])) };
       } catch (e) {
-        if (attempt === 3) throw new Error(`${name}: ${e.message}`);
+        if (attempt >= tries) throw new Error(`${name}: ${e.message}`);
         await new Promise(r => setTimeout(r, 5000 * attempt));
       }
     }
@@ -46,6 +46,10 @@ export const streak = (p, today) => run(p, count(p, today) ? today : dayBefore(t
 export const week = (p, start, through) => { let s = 0; for (let d = start; d <= through; d = shift(d, 1)) s += count(p, d); return s; };
 // The best day before the given date, over the year there's data for
 export const bestBefore = (p, d) => Math.max(0, ...[...p.days].filter(([k]) => k < d).map(([, c]) => c));
+// The longest streak in the year there's data for
+const longest = p => { let best = 0, n = 0; for (const d of [...p.days.keys()].sort()) { n = count(p, d) ? n + 1 : 0; best = Math.max(best, n); } return best; };
+// When GitHub's day starts, on the group's clock (its days run on UTC: 3:00 AM in UTC+3)
+const githubDayStarts = () => new Date(Date.UTC(2000, 0, 1)).toLocaleTimeString("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
 
 export const html = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const b = name => `<b>${html(name)}</b>`;
@@ -123,3 +127,30 @@ export const passed = (now, before, players, today) => {
   const was = week(players.find(p => p.name === before), weekStart(today), today);
   return `${b(now.name)} just passed ${b(before)} for the week, ${now.n} to ${was}`;
 };
+
+// Replies to the commands typed in the group
+
+// /today: what everyone has in so far
+export function todayBoard(players, today) {
+  if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts()}.`;
+  const rows = ranked(players.map(p => ({ name: p.name, n: count(p, today) })), "n");
+  return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => r.n ? `${html(r.name)}  ${r.n}` : `${html(r.name)}  nothing yet`)].join("\n");
+}
+
+// /week: this week so far, Monday to today
+export function weekBoard(players, today) {
+  const start = weekStart(today);
+  const rows = ranked(players.map(p => ({ name: p.name, n: week(p, start, today) })), "n");
+  const [first, second] = rows;
+  const verdict = !first.n ? "Nobody's on the board yet."
+    : second && second.n === first.n ? `Tied at the top, ${first.n} each.`
+    : `${b(first.name)} leads${second ? ` by ${first.n - second.n}` : ""}.`;
+  return [`<b>This week</b>, ${show(start, { month: "short", day: "numeric" })} to ${show(today, { month: "short", day: "numeric" })}`,
+    ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", verdict].join("\n");
+}
+
+// /streaks: everyone's streak now and their longest in the past year
+export function streakBoard(players, today) {
+  const rows = ranked(players.map(p => ({ name: p.name, n: streak(p, today), best: longest(p) })), "n");
+  return [`<b>Streaks</b>`, ...rows.map(r => `${html(r.name)}  ${plural(r.n, "day")}  (best ${r.best})`)].join("\n");
+}

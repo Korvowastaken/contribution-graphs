@@ -70,6 +70,31 @@ To ping people in the reminders rather than just name them, add their Telegram u
 `js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late, and pauses them in
 a repo with no activity for 60 days.
 
+### Commands
+
+Anyone in the group can ask the bot:
+
+| Command | Answer |
+| --- | --- |
+| `/today` | Who has what in today |
+| `/week` | This week so far, Monday to today, and who leads |
+| `/streaks` | Everyone's streak, and their best in the past year |
+| `/yesterday` | Yesterday's scoreboard |
+| `/lastweek` | How last week ended |
+| `/help` | What the bot does |
+
+Answering needs a server, so these run as a Vercel function, [`api/telegram.js`](api/telegram.js), on a deployment
+of this repo. To set it up:
+
+1. Make a secret for the webhook: run `node bot/setup.mjs x` and it prints a fresh one.
+2. On the Vercel project, under Settings > Environment Variables, add `TELEGRAM_BOT_TOKEN` and
+   `TELEGRAM_WEBHOOK_SECRET`, then redeploy.
+3. Point the bot at it: `TELEGRAM_BOT_TOKEN=<token> TELEGRAM_WEBHOOK_SECRET=<secret> node bot/setup.mjs https://<the-site>.vercel.app`.
+   That also fills in the command menu people see when they type `/`.
+
+A deployment without those two variables doesn't answer anything. While the webhook is set, `--chats` can't list
+chats; `node bot/setup.mjs --off` takes it off.
+
 ## How it's put together
 
 | File | What it does |
@@ -87,7 +112,11 @@ a repo with no activity for 60 days.
 | `js/metric-menu.js` | The Score by drop-down |
 | `bot/game.mjs` | The Telegram bot's numbers and messages |
 | `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
-| `bot/telegram.mjs` | Sending to Telegram |
+| `bot/commands.mjs` | The bot's answers to /today, /week and the rest |
+| `bot/setup.mjs` | Points the bot at the deployed site, once |
+| `bot/telegram.mjs` | Talking to Telegram |
+| `api/telegram.js` | The Vercel function Telegram sends messages to |
+| `package.json` | Only says the JavaScript is modules, for Node and Vercel; there's nothing to install |
 
 ## Where the numbers come from
 
