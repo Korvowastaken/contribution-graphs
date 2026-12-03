@@ -2,6 +2,7 @@
 // built from them. Kept apart from when things are sent (hourly.mjs), so replies to commands can use the same.
 
 import { PLAYERS, TIME_ZONE, TELEGRAM } from "../js/config.js";
+import { freezeStreak, THAW, THAW_DAYS } from "../js/streak.js";
 
 // Dates are "YYYY-MM-DD", as GitHub gives them
 const shift = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -40,14 +41,16 @@ export async function load(tries = 3) {
 const count = (p, d) => p.days.get(d) || 0;
 // Days in a row with a contribution, ending on date
 const run = (p, d) => { let n = 0; while (count(p, d)) { n++; d = dayBefore(d); } return n; };
-// The current streak: today counts once there's something in, and doesn't break it until it's over
-export const streak = (p, today) => run(p, count(p, today) ? today : dayBefore(today));
+// GitHub's streak: days in a row. Today counts once there's something in, and doesn't break it until it's over.
+const strict = (p, today) => run(p, count(p, today) ? today : dayBefore(today));
+// The streak with freezes, the house rule the site uses too (js/streak.js), as it stood on the given day
+const ice = (p, today) => freezeStreak([...p.days].sort(([a], [b]) => (a < b ? -1 : 1)), today);
+// The bot keeps streaks with freezes
+export const streak = (p, today) => ice(p, today).current;
 // Contributions from Monday of the week through the given day
 export const week = (p, start, through) => { let s = 0; for (let d = start; d <= through; d = shift(d, 1)) s += count(p, d); return s; };
 // The best day before the given date, over the year there's data for
 export const bestBefore = (p, d) => Math.max(0, ...[...p.days].filter(([k]) => k < d).map(([, c]) => c));
-// The longest streak in the year there's data for
-const longest = p => { let best = 0, n = 0; for (const d of [...p.days.keys()].sort()) { n = count(p, d) ? n + 1 : 0; best = Math.max(best, n); } return best; };
 // When GitHub's day starts, on the group's clock (its days run on UTC: 3:00 AM in UTC+3)
 const githubDayStarts = () => new Date(Date.UTC(2000, 0, 1)).toLocaleTimeString("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
 
@@ -58,47 +61,65 @@ const ping = name => TELEGRAM[name] ? `@${TELEGRAM[name].replace(/^@/, "")}` : b
 const ranked = (rows, key) => [...rows].sort((x, y) => y[key] - x[key]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-// Late in the day: who has nothing in yet, and the streak they'd lose. Null when everyone's in.
-// Players GitHub has no today for yet are left out, since there's no telling.
+const weekday = d => show(d, { weekday: "long" });
+// When a frozen streak has to thaw by, in words
+const thawBy = (f, today) => (f.by === today ? "by midnight" : `by ${weekday(f.by)}`);
+
+// What's on the line tonight for someone, if anything, in the late-day messages. With nothing in yet: whether a miss
+// would freeze their streak, break a frozen one, or end it. With some in but a frozen streak not thawed yet: how much
+// more it needs. lastCall words it for the day's end, with under an hour to go.
+function stake(p, today, lastCall) {
+  const s = ice(p, today), c = count(p, today), who = ping(p.name);
+  if (s.frozen) {
+    const more = s.frozen.need - s.frozen.have;
+    if (!c) return lastCall ? `${who}: under an hour left, or your frozen ${s.current}-day streak breaks`
+      : `${who}: nothing yet, and your ${s.current}-day streak is frozen ❄: missing today breaks it (${more} more to thaw)`;
+    return `${who}: ${more} more ${thawBy(s.frozen, today)} to thaw your ${s.current}-day streak ❄`;
+  }
+  if (c) return null;
+  if (s.current < 2) return lastCall ? `${who}: under an hour left to get one in` : `${who}: nothing yet today`;
+  if (s.canFreeze) return lastCall ? `${who}: under an hour left, or your ${s.current}-day streak freezes ❄`
+    : `${who}: nothing yet. Miss today and your ${s.current}-day streak freezes ❄`;
+  return lastCall ? `${who}: under an hour left to keep your ${s.current}-day streak (this week's freeze is used)`
+    : `${who}: nothing yet, your ${s.current}-day streak ends at midnight (this week's freeze is used)`;
+}
+
+// Late in the day: who has nothing in yet and what they'd lose, and anyone with a frozen streak still to thaw.
+// Null when there's nothing to say. Players GitHub has no today for yet are left out, since there's no telling.
 export function reminder(players, today, hour) {
   const known = players.filter(p => p.days.has(today));
-  const behind = known.filter(p => !count(p, today)), done = known.filter(p => count(p, today));
-  if (!behind.length) return null;
-  const lines = [`<b>${plural(24 - hour, "hour")} left today</b>`, ""];
-  for (const p of behind) {
-    const s = streak(p, today);
-    lines.push(s >= 2 ? `${ping(p.name)}: nothing yet, your ${s}-day streak ends at midnight` : `${ping(p.name)}: nothing yet today`);
-  }
+  const lines = known.map(p => stake(p, today, false)).filter(Boolean);
+  if (!lines.length) return null;
+  const done = known.filter(p => count(p, today));
   if (done.length) lines.push("", `Already in: ${done.map(p => `${html(p.name)} (${count(p, today)} today)`).join(", ")}`);
-  return lines.join("\n");
+  return [`<b>${plural(24 - hour, "hour")} left today</b>`, "", ...lines].join("\n");
 }
 
 // The last word of the day, around 11pm: how the day went, who took it, and a last call (with a ping) for anyone
-// still on nothing. The morning scoreboard still has the final numbers, with anything done after this.
+// still on nothing or with a streak to thaw. The morning scoreboard still has the final numbers.
 export function dayEnd(players, today) {
   const rows = ranked(players.filter(p => p.days.has(today)).map(p => ({ p, n: count(p, today) })), "n");
   if (!rows.length) return null;
   const [first, second] = rows;
   const lines = [`<b>Day's end</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n}`)];
   if (second && first.n && first.n !== second.n) lines.push("", `${b(first.p.name)} takes the day.`);
-  const behind = rows.filter(r => !r.n);
-  if (behind.length) lines.push("", ...behind.map(({ p }) => {
-    const s = streak(p, today);
-    return s >= 2 ? `${ping(p.name)}: under an hour left to keep your ${s}-day streak` : `${ping(p.name)}: under an hour left to get one in`;
-  }));
+  const calls = rows.map(({ p }) => stake(p, today, true)).filter(Boolean);
+  if (calls.length) lines.push("", ...calls);
   return lines.join("\n");
 }
 
 // The morning scoreboard: yesterday's counts, the streaks going, and any streak that ended yesterday
 export function morning(players, today) {
   const y = dayBefore(today);
-  const rows = ranked(players.map(p => ({ name: p.name, n: count(p, y), streak: streak(p, today) })), "n");
+  const rows = ranked(players.map(p => ({ name: p.name, n: count(p, y), s: ice(p, today) })), "n");
   const lines = [`<b>Yesterday</b>, ${show(y)}`, ...rows.map(r => `${html(r.name)}  ${r.n}`)];
-  const going = ranked(rows.filter(r => r.streak), "streak");
-  if (going.length) lines.push("", `Streaks: ${going.map(r => `${html(r.name)} ${r.streak}`).join(" · ")}`);
+  const going = rows.filter(r => r.s.current).sort((a, c) => c.s.current - a.s.current);
+  if (going.length) lines.push("", `Streaks: ${going.map(r => `${html(r.name)} ${r.s.current}${r.s.frozen ? " ❄" : ""}`).join(" · ")}`);
+  // What yesterday did to each streak: froze it, or ended it (by a miss, or a freeze that didn't thaw)
   for (const p of players) {
-    const lost = count(p, y) ? 0 : run(p, dayBefore(y));
-    if (lost >= 2) lines.push(`${b(p.name)}'s ${lost}-day streak ended.`);
+    const before = ice(p, y), now = ice(p, today);
+    if (now.frozen?.day === y) lines.push(`${b(p.name)}'s ${now.current}-day streak froze ❄. ${now.frozen.need} contributions ${thawBy(now.frozen, today)} thaws it.`);
+    else if (!now.frozen && now.current < before.current && before.current >= 2) lines.push(`${b(p.name)}'s ${before.current}-day streak ended.`);
   }
   return lines.join("\n");
 }
@@ -119,13 +140,17 @@ const MILESTONES = [7, 14, 30, 50, 100, 150, 200, 250, 300, 365];
 // A record only counts once there's a real one to beat
 const RECORD_FLOOR = 5;
 
-// Things worth saying as they happen today, each with a key so it's said once: streak milestones and new records.
+// Things worth saying as they happen today, each with a key so it's said once: a frozen streak thawing, streak
+// milestones and new records.
 export function moments(players, today) {
   const out = [];
   for (const p of players) {
     const c = count(p, today);
     if (!c) continue;
     const s = streak(p, today);
+    for (const [day, mark] of ice(p, today).marks)
+      if (mark === "thawed" && day >= daysBefore(today, THAW_DAYS))
+        out.push({ key: `thaw:${p.name}:${day}`, text: `${b(p.name)} thawed their streak ❄, back to ${s} days` });
     if (MILESTONES.includes(s)) out.push({ key: `streak:${p.name}:${s}:${today}`, text: `${b(p.name)} hit a ${s}-day streak` });
     const best = bestBefore(p, today);
     if (best >= RECORD_FLOOR && c > best)
@@ -165,8 +190,12 @@ export function weekBoard(players, today) {
     ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", verdict].join("\n");
 }
 
-// /streaks: everyone's streak now and their longest in the past year
+// /streaks: everyone's streak with freezes (and where a frozen one stands), their best in the past year, and GitHub's
+// own streak beside it
 export function streakBoard(players, today) {
-  const rows = ranked(players.map(p => ({ name: p.name, n: streak(p, today), best: longest(p) })), "n");
-  return [`<b>Streaks</b>`, ...rows.map(r => `${html(r.name)}  ${plural(r.n, "day")}  (best ${r.best})`)].join("\n");
+  const rows = players.map(p => ({ name: p.name, s: ice(p, today), gh: strict(p, today) })).sort((a, c) => c.s.current - a.s.current);
+  return [`<b>Streaks</b>`, ...rows.map(({ name, s, gh }) => {
+    const frozen = s.frozen ? ` ❄ ${s.frozen.have} of ${s.frozen.need} to thaw ${thawBy(s.frozen, today)}` : "";
+    return `${html(name)}  ${plural(s.current, "day")}${frozen}  (best ${s.longest}, GitHub's ${gh})`;
+  }), "", `<i>Miss a day and a streak freezes instead of breaking; ${THAW} contributions over the next ${THAW_DAYS} days thaws it. One freeze a week.</i>`].join("\n");
 }

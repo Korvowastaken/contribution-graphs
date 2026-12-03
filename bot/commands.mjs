@@ -9,7 +9,7 @@ const SITE = "https://contribution-graphs.vercel.app";
 export const COMMANDS = {
   today: ["Who has what in today", todayBoard],
   week: ["This week so far, Monday to today", weekBoard],
-  streaks: ["Everyone's streak, and their best", streakBoard],
+  streaks: ["Everyone's streak, frozen or not, and their best", streakBoard],
   yesterday: ["Yesterday's scoreboard", morning],
   lastweek: ["How last week ended", weekResult],
   help: ["What the bot does", () => help()],

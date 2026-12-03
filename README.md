@@ -61,8 +61,12 @@ A bot keeps the group's Telegram chat in the game. Times are in the time zone se
   **at risk**). If everyone's in, it stays quiet.
 - **11pm:** the day's end: everyone's count, who took the day, and a last call for anyone still on nothing. The
   9am scoreboard still has the final numbers.
-- **As it happens** (8am to 11pm): streak milestones (7, 14, 30, 50, 100 days and on), a new best day, and someone
-  taking the lead for the week.
+- **As it happens** (8am to 11pm): a frozen streak thawing, streak milestones (7, 14, 30, 50, 100 days and on), a new
+  best day, and someone taking the lead for the week.
+
+The bot keeps streaks with freezes, the same rule as the site's **With freezes** ([`js/streak.js`](js/streak.js)):
+the morning post says whose streak froze and by when it thaws, and the evening messages say whether a miss tonight
+would freeze a streak or end it, and how much a frozen one still needs. `/streaks` shows GitHub's streak beside it.
 
 It runs as a GitHub Actions job every hour ([`bot/hourly.mjs`](bot/hourly.mjs)), and remembers what it has sent in
 the Actions cache, so nothing goes out twice. To set it up:
@@ -88,7 +92,7 @@ Anyone in the group can ask the bot:
 | --- | --- |
 | `/today` | Who has what in today |
 | `/week` | This week so far, Monday to today, and who leads |
-| `/streaks` | Everyone's streak, and their best in the past year |
+| `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
 | `/yesterday` | Yesterday's scoreboard |
 | `/lastweek` | How last week ended |
 | `/help` | What the bot does |
