@@ -1,14 +1,15 @@
 // The Telegram bot's hourly run (.github/workflows/telegram.yml). Each hour it posts to the group whatever is due:
 //
 //   9am      the morning scoreboard (yesterday, the streaks, any streak that ended), and on Mondays last week's result
-//   6pm      a reminder for anyone with nothing in yet, when the site starts showing "at risk"; again at 10pm
+//   6pm      a reminder for anyone with nothing in yet, when the site starts showing "at risk"
+//   11pm     the day's end: how the day went, and a last call for anyone still on nothing
 //   8am-11pm streak milestones, new records, and someone taking the lead for the week, as they happen
 //
 // It remembers what it has sent in a small state file (kept between runs by the workflow), so a run that comes late
 // still sends what's due, and nothing goes out twice.
 //
 //   node bot/hourly.mjs                    the hourly run
-//   node bot/hourly.mjs --send reminder    send one message now, whatever the time: reminder, morning or week
+//   node bot/hourly.mjs --send reminder    send one message now, whatever the time: reminder, dayend, morning or week
 //   node bot/hourly.mjs --dry-run          print instead of sending, and don't save the state
 //   node bot/hourly.mjs --chats            list the chats the bot is in, to find the group's ID
 //
@@ -16,11 +17,12 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { RISK_HOURS } from "../js/config.js";
-import { now, load, reminder, morning, weekResult, moments, leader, passed, weekStart, daysBefore } from "./game.mjs";
+import { now, load, reminder, dayEnd, morning, weekResult, moments, leader, passed, weekStart, daysBefore } from "./game.mjs";
 import { send, chats } from "./telegram.mjs";
 
 const MORNING = 9, MORNING_UNTIL = 12;            // a scoreboard that missed the morning isn't sent late in the day
-const REMIND = [24 - RISK_HOURS, 22];               // 6pm and 10pm
+const DAY_END = 23;
+const EVENING = [24 - RISK_HOURS, DAY_END];          // the reminder at 6pm, the day's end at 11pm
 const AWAKE = [8, 23];                              // the hours news can go out
 const STATE = process.env.BOT_STATE || ".bot-state.json";
 
@@ -45,8 +47,8 @@ const { today, hour } = now();
 const players = await load();
 
 if (force) {
-  const make = { reminder: () => reminder(players, today, hour), morning: () => morning(players, today), week: () => weekResult(players, today) }[force];
-  if (!make) throw new Error(`--send takes reminder, morning or week, not ${force}`);
+  const make = { reminder: () => reminder(players, today, hour), dayend: () => dayEnd(players, today), morning: () => morning(players, today), week: () => weekResult(players, today) }[force];
+  if (!make) throw new Error(`--send takes reminder, dayend, morning or week, not ${force}`);
   const text = make();
   if (!text) console.log("Nothing to say: everyone's in today");
   await post(text);
@@ -70,13 +72,14 @@ if (state.morning !== today && hour >= MORNING) {
   save();
 }
 
-// The reminders: the latest one that's due, once
-const slot = REMIND.filter(h => hour >= h).at(-1);
+// The evening: the reminder, then the day's end. Only the latest that's due goes out, once, so a run that comes late
+// doesn't send both.
+const slot = EVENING.filter(h => hour >= h).at(-1);
 if (slot !== undefined) {
   if (state.reminded?.date !== today) state.reminded = { date: today, hours: [] };
   if (!state.reminded.hours.includes(slot)) {
-    await post(reminder(players, today, hour));
-    state.reminded.hours = REMIND.filter(h => h <= slot);
+    await post(slot === DAY_END ? dayEnd(players, today) : reminder(players, today, hour));
+    state.reminded.hours = EVENING.filter(h => h <= slot);
     save();
   }
 }

@@ -20,7 +20,7 @@ const help = () => [
   "",
   ...Object.entries(COMMANDS).filter(([c]) => c !== "help").map(([c, [about]]) => `/${c}  ${about}`),
   "",
-  "Every day at 9am: yesterday's scoreboard (and on Mondays, who won the week). At 6pm and 10pm: a reminder for anyone with nothing in yet. And news as it happens: streak milestones, records, a new leader for the week.",
+  "Every day at 9am: yesterday's scoreboard (and on Mondays, who won the week). At 6pm: a reminder for anyone with nothing in yet. At 11pm: how the day went, with a last call. And news as it happens: streak milestones, records, a new leader for the week.",
   "",
   SITE,
 ].join("\n");

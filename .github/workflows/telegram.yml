@@ -10,8 +10,8 @@ on:
       send:
         description: Send one message now, or run as the hourly job would
         type: choice
-        options: [reminder, morning, week, hourly]
-        default: reminder
+        options: [hourly, reminder, dayend, morning, week]
+        default: hourly
 
 permissions:
   contents: read

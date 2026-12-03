@@ -49,8 +49,10 @@ A bot keeps the group's Telegram chat in the game. Times are in the time zone se
 
 - **9am:** yesterday's scoreboard, the streaks going, and any streak that ended. On Mondays, also who won last
   week (Monday to Sunday, as on the calendar).
-- **6pm and 10pm:** a reminder naming anyone with nothing in yet and the streak they'd lose (6pm is when the site
-  starts showing **at risk**). If everyone's in, it stays quiet.
+- **6pm:** a reminder naming anyone with nothing in yet and the streak they'd lose (when the site starts showing
+  **at risk**). If everyone's in, it stays quiet.
+- **11pm:** the day's end: everyone's count, who took the day, and a last call for anyone still on nothing. The
+  9am scoreboard still has the final numbers.
 - **As it happens** (8am to 11pm): streak milestones (7, 14, 30, 50, 100 days and on), a new best day, and someone
   taking the lead for the week.
 
@@ -63,10 +65,10 @@ the Actions cache, so nothing goes out twice. To set it up:
 4. In the GitHub repo, under Settings > Secrets and variables > Actions, add the repository secret
    `TELEGRAM_BOT_TOKEN` and the repository variable `TELEGRAM_CHAT_ID`. Without them the job is skipped, so a copy of
    the repo never sends anything.
-5. Try it from the Actions tab: **Telegram bot** > Run workflow sends a reminder, the morning scoreboard or last
-   week's result right away.
+5. Try it from the Actions tab: **Telegram bot** > Run workflow runs the hourly job now (sending only what's due), or
+   sends the reminder, the day's end, the morning scoreboard or last week's result right away.
 
-To ping people in the reminders rather than just name them, add their Telegram usernames to `TELEGRAM` in
+To ping people in the reminder and the day's end rather than just name them, add their Telegram usernames to `TELEGRAM` in
 `js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late. It would switch them off
 after 60 days without a commit, so each run tells GitHub the job is still in use.
 

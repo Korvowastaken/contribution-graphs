@@ -73,6 +73,22 @@ export function reminder(players, today, hour) {
   return lines.join("\n");
 }
 
+// The last word of the day, around 11pm: how the day went, who took it, and a last call (with a ping) for anyone
+// still on nothing. The morning scoreboard still has the final numbers, with anything done after this.
+export function dayEnd(players, today) {
+  const rows = ranked(players.filter(p => p.days.has(today)).map(p => ({ p, n: count(p, today) })), "n");
+  if (!rows.length) return null;
+  const [first, second] = rows;
+  const lines = [`<b>Day's end</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n}`)];
+  if (second && first.n && first.n !== second.n) lines.push("", `${b(first.p.name)} takes the day.`);
+  const behind = rows.filter(r => !r.n);
+  if (behind.length) lines.push("", ...behind.map(({ p }) => {
+    const s = streak(p, today);
+    return s >= 2 ? `${ping(p.name)}: under an hour left to keep your ${s}-day streak` : `${ping(p.name)}: under an hour left to get one in`;
+  }));
+  return lines.join("\n");
+}
+
 // The morning scoreboard: yesterday's counts, the streaks going, and any streak that ended yesterday
 export function morning(players, today) {
   const y = dayBefore(today);
