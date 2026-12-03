@@ -1,6 +1,6 @@
 import { RISK_HOURS } from "./config.js";
 import { state, duelPair, setDuel, colorOf } from "./state.js";
-import { points, streaks, METRICS } from "./stats.js";
+import { points, streaks, badges, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
@@ -119,8 +119,15 @@ function tab(u, side) {
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
       <span class="line">${name}<span class="cal-streak${risk ? " risk" : frozen || freezing ? " frozen" : ""}">streak ${current}${flag}</span></span>
-      <span class="cal-today">${line}</span>
+      <span class="line"><span class="cal-today">${line}</span>${badgeRow(s)}</span>
     </div>${letters}</div>`;
+}
+
+// A player's badges, at the end of their tab's second line. Each says what it's for on hover and to screen readers.
+function badgeRow(s) {
+  const list = badges(s);
+  return list.length ? `<span class="cal-badges">${list.map(b =>
+    `<span class="badge" title="${b.title}" aria-label="${b.title}">${b.icon}${b.n > 1 ? `<small>${b.n}</small>` : ""}</span>`).join("")}</span>` : "";
 }
 
 // The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,

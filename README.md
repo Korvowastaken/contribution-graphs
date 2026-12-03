@@ -12,6 +12,8 @@ you flip through month by month, with this year's trend underneath.
 - **The tabs** at the top of each side show the player's current streak and how much they've done today. A
   streak shows **at risk** in red when nothing's in yet today and the day is nearly over (the last 6 hours before
   midnight; change `RISK_HOURS` in `js/config.js`).
+  They also carry badges earned over the past year: 🔥 a streak of 30 days or more, ⚡ a day of 50 or more
+  contributions, and 🏆 with the number of whole months won.
 - **Streak**, top right, picks how streaks are kept:
   - **With freezes**, the default: miss a day and the streak freezes (❄) instead of breaking. Thaw it with 20
     contributions over the next 2 days and it carries on, without counting the missed day; miss another day first,

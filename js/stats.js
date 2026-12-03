@@ -1,5 +1,5 @@
 import { state } from "./state.js";
-import { localToday } from "./util.js";
+import { localToday, fmt } from "./util.js";
 import { freezeStreak } from "./streak.js";
 
 // A day's points: 1 for any contribution, 2 from 2, 3 from 5, and at most 4 from 10 up. The cap means
@@ -36,4 +36,28 @@ function strictStreak(s) {
   while (i >= 0 && !data[i].counts[s] && data[i].date >= today) i--;
   while (i >= 0 && data[i].counts[s]) { current++; i--; }
   return { current, longest };
+}
+
+// Badges, earned over the past year (everything loaded): a streak of 30 days or more (kept the way picked in the
+// header), a day of 50 or more contributions, and every month won (the top score of all the players, kept the way
+// picked at the top right; only whole months count, so not the current one, nor one the data starts partway through). Shown on the calendar tabs.
+export const BADGE_STREAK = 30, BADGE_DAY = 50;
+export function badges(s) {
+  const out = [], { data } = state, score = METRICS[state.metric].of;
+  const { longest } = streaks(s);
+  if (longest >= BADGE_STREAK) out.push({ icon: "🔥", title: `A ${longest}-day streak this past year` });
+  const best = data.reduce((m, r) => (r.counts[s] > m.counts[s] ? r : m), data[0]);
+  if (best.counts[s] >= BADGE_DAY) out.push({ icon: "⚡", title: `${best.counts[s]} contributions in one day, ${fmt(best.date, { month: "short", day: "numeric" })}` });
+  const thisMonth = localToday().slice(0, 7), months = new Map();
+  for (const r of data) {
+    const m = r.date.slice(0, 7);
+    if (m >= thisMonth) continue;
+    // The year's first month counts only if the data starts on its 1st; otherwise it's half a month
+    if (!months.has(m)) { if (!r.date.endsWith("-01")) continue; months.set(m, r.counts.map(() => 0)); }
+    r.counts.forEach((c, i) => (months.get(m)[i] += score(c)));
+  }
+  const won = [...months].filter(([, t]) => { const top = Math.max(...t); return top > 0 && t[s] === top && t.filter(v => v === top).length === 1; })
+    .map(([m]) => fmt(m + "-01", { month: "short" }));
+  if (won.length) out.push({ icon: "🏆", n: won.length, title: `Won ${won.length === 1 ? "a month" : won.length + " months"}: ${won.join(", ")}` });
+  return out;
 }
