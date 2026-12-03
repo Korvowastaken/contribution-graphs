@@ -81,6 +81,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   background: none; border: 1px dashed var(--ink-strong); border-radius: 999px; padding: 0 14px; min-height: 34px; cursor: pointer;
 }
 .add-btn:hover, .add-btn[aria-expanded="true"] { border-style: solid; background: rgba(85, 82, 75, 0.08); }
+/* The group chat, pushed to the end of the players' line */
+.group-link {
+  margin-left: auto; display: inline-flex; align-items: center; min-height: 34px; padding: 0 2px;
+  font-style: normal; font-weight: 600; color: var(--ink-strong); text-decoration: none; border-bottom: 2px solid var(--ink-strong);
+}
+.group-link:hover { border-bottom-color: var(--ice); color: var(--ice); }
+.group-link:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: 2px; }
+.group-link[hidden] { display: none; }
 .chip-x:focus-visible, .add-btn:focus-visible, .add-form button:focus-visible, .add-form input:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: 2px; }
 .add-form {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 10px; max-width: 640px; margin-top: 12px; padding: 14px 16px;

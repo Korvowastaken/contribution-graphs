@@ -41,6 +41,7 @@
     <span class="players-label">Players</span>
     <span class="player-chips" id="player-chips"></span>
     <button type="button" class="add-btn" id="add-btn" aria-expanded="false" aria-controls="add-form">+ Add player</button>
+    <a class="group-link" id="group-link" target="_blank" rel="noopener" hidden>Telegram group ↗</a>
   </div>
   <form class="add-form" id="add-form" hidden>
     <label for="add-name">GitHub username</label>
@@ -71,7 +72,7 @@
     </div>
   </section>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. A streak is days in a row with at least one contribution; today doesn't break it until it's over. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. Streaks are kept the way picked at the top, with freezes or as GitHub counts them; either way, today doesn't break one until it's over. <span id="stamp"></span></p>
 </main>
 
 <script type="module" src="js/main.js"></script>

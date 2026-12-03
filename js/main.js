@@ -1,7 +1,7 @@
 // Wires the page together: loads the data, draws the players bar, the calendar and this year's chart under it,
 // and refreshes every 5 minutes. Each part of the page lives in its own module; there's no build step, so the
 // browser loads these files as they are.
-import { REFRESH_MS } from "./config.js";
+import { REFRESH_MS, TELEGRAM_GROUP } from "./config.js";
 import { state, setMetric, setStreak } from "./state.js";
 import { initMetricMenu, showMetric } from "./metric-menu.js";
 import { initPlayers, drawPlayers } from "./players.js";
@@ -66,6 +66,9 @@ document.querySelectorAll(".mode-btn").forEach(b => b.addEventListener("click", 
   if (state.data && !isTurning()) drawCalendar();
 }));
 showStreakMode();
+
+// The group chat, when its invite link is set in config.js
+if (TELEGRAM_GROUP) { $("group-link").href = TELEGRAM_GROUP; $("group-link").hidden = false; }
 
 initPlayers();
 drawPlayers();

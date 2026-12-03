@@ -17,3 +17,7 @@ export const TELEGRAM = {
   korvowastaken: "korvowastaken",
   SammyG02: "makuuna_hatata",
 };
+
+// The group's Telegram invite link (in Telegram: the group's info > Invite link). When it's set, the page shows a
+// "Telegram group" link beside the players so anyone can find the group; when it's empty, the link isn't shown.
+export const TELEGRAM_GROUP = "";

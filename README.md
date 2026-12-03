@@ -80,7 +80,8 @@ the Actions cache, so nothing goes out twice. To set it up:
 5. Try it from the Actions tab: **Telegram bot** > Run workflow runs the hourly job now (sending only what's due), or
    sends the reminder, the day's end, the morning scoreboard or last week's result right away.
 
-To ping people in the reminder and the day's end rather than just name them, add their Telegram usernames to `TELEGRAM` in
+To show a **Telegram group** link beside the players, put the group's invite link in `TELEGRAM_GROUP` in
+`js/config.js`. To ping people in the reminder and the day's end rather than just name them, add their Telegram usernames to `TELEGRAM` in
 `js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late. It would switch them off
 after 60 days without a commit, so each run tells GitHub the job is still in use.
 
