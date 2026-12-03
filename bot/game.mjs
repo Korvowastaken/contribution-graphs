@@ -115,11 +115,17 @@ export function morning(players, today) {
   const lines = [`<b>Yesterday</b>, ${show(y)}`, ...rows.map(r => `${html(r.name)}  ${r.n}`)];
   const going = rows.filter(r => r.s.current).sort((a, c) => c.s.current - a.s.current);
   if (going.length) lines.push("", `Streaks: ${going.map(r => `${html(r.name)} ${r.s.current}${r.s.frozen ? " ❄" : ""}`).join(" · ")}`);
-  // What yesterday did to each streak: froze it, or ended it (by a miss, or a freeze that didn't thaw)
+  // What yesterday did to each streak: froze it, or ended it, by a miss with this week's freeze used, or by a freeze
+  // melting (another miss, or the thaw falling short). Told from the freezes themselves, not from the streak getting
+  // shorter: a melted freeze's thaw days start a new streak that can be as long as the old one.
   for (const p of players) {
     const before = ice(p, y), now = ice(p, today);
-    if (now.frozen?.day === y) lines.push(`${b(p.name)}'s ${now.current}-day streak froze ❄. ${now.frozen.need} contributions ${thawBy(now.frozen, today)} thaws it.`);
-    else if (!now.frozen && now.current < before.current && before.current >= 2) lines.push(`${b(p.name)}'s ${before.current}-day streak ended.`);
+    const melted = before.frozen && now.marks.get(before.frozen.day) === "melted";
+    const missed = !before.frozen && !count(p, y) && !now.frozen && p.days.has(y);
+    if (now.frozen?.day === y) {
+      const more = now.frozen.need - now.frozen.have;
+      lines.push(`${b(p.name)}'s ${now.current}-day streak froze ❄. ${more} more contribution${more === 1 ? "" : "s"} ${thawBy(now.frozen, today)} thaws it.`);
+    } else if ((melted || missed) && before.current >= 2) lines.push(`${b(p.name)}'s ${before.current}-day streak ended.`);
   }
   return lines.join("\n");
 }
@@ -173,13 +179,18 @@ const RECORD_FLOOR = 5;
 export function moments(players, today) {
   const out = [];
   for (const p of players) {
-    const c = count(p, today);
-    if (!c) continue;
-    const s = streak(p, today);
-    for (const [day, mark] of ice(p, today).marks)
-      if (mark === "thawed" && day >= daysBefore(today, THAW_DAYS))
+    const c = count(p, today), now = ice(p, today), s = now.current;
+    // A thaw, whether or not there's anything in today: one that came in late last night, after the day's last run,
+    // is told the next morning. Each freeze's thaw is told once (the key is the frozen day).
+    for (const [day, mark] of now.marks)
+      if (mark === "thawed" && day >= daysBefore(today, THAW_DAYS + 1))
         out.push({ key: `thaw:${p.name}:${day}`, text: `${b(p.name)} thawed their streak ❄, back to ${s} days` });
-    if (MILESTONES.includes(s)) out.push({ key: `streak:${p.name}:${s}:${today}`, text: `${b(p.name)} hit a ${s}-day streak` });
+    if (!c) continue;
+    // Milestones the streak passed today: only when it grew today (a frozen streak stands still, so it can't repeat
+    // one), and every one passed, since a thaw can add two days at once and jump over one
+    const before = ice(p, dayBefore(today)).current;
+    for (const m of MILESTONES.filter(m => before < m && m <= s))
+      out.push({ key: `streak:${p.name}:${m}:${today}`, text: `${b(p.name)} hit a ${m}-day streak` });
     const best = bestBefore(p, today);
     if (best >= RECORD_FLOOR && c > best)
       out.push({ key: `record:${p.name}:${today}`, text: `${b(p.name)} just broke their record: ${c} today, best before was ${best}` });

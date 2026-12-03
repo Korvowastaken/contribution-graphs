@@ -8,6 +8,7 @@ import { initPlayers, drawPlayers } from "./players.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning, goToMonth } from "./calendar.js";
 import { drawChart } from "./chart.js";
+import { THAW, THAW_DAYS } from "./streak.js";
 import { $, fmt, list, localToday } from "./util.js";
 
 // The chart follows the calendar: its shading marks the calendar's month, and its "Show in calendar" turns it
@@ -52,7 +53,7 @@ showMetric();
 
 // Streak: With freezes / GitHub, next to Score by
 const STREAK_NOTES = {
-  freezes: "Streaks with freezes: miss a day and the streak freezes instead of breaking. Thaw it with 20 contributions over the next 2 days. One freeze a week.",
+  freezes: `Streaks with freezes: miss a day and the streak freezes instead of breaking. Thaw it with ${THAW} contributions over the next ${THAW_DAYS} days. One freeze a week.`,
   github: "Streaks as GitHub counts them: days in a row, and one missed day breaks it.",
 };
 function showStreakMode() {

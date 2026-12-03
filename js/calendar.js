@@ -90,6 +90,19 @@ function page(back, sides) {
   };
 }
 
+// The champion of a month that's over: the one top score of all the players (not just the two on show), kept the
+// way picked at the top right. The same as the 🏆 badges (see badges in stats.js) and the bot: whole months only, so
+// none for the current month or for one the data starts partway through, and none for a tie.
+function champion(back) {
+  if (back <= 0 || state.players.length < 2) return null;
+  const first = iso(monthStart(back));
+  if (first < state.data[0].date) return null;
+  const score = METRICS[state.metric].of, month = first.slice(0, 7), totals = state.players.map(() => 0);
+  for (const r of state.data) if (r.date.startsWith(month)) r.counts.forEach((c, i) => (totals[i] += score(c)));
+  const top = Math.max(...totals);
+  return top > 0 && totals.filter(t => t === top).length === 1 ? state.players[totals.indexOf(top)] : null;
+}
+
 // A day: hover, tap or tab to it and its details show, on both players' sides at once; click it to keep them
 // showing (see initCalendar). The details open toward the middle of the page so they never run off the screen,
 // above the circle on the left player's side and below it on the right's, so the two pairs never cover each other.
@@ -153,15 +166,15 @@ export function drawCalendar() {
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
   // A month that's over has a champion: the score underlined in their color like a won week, and a 🏆 (their name
   // shows on hover and is read out, without taking a line that would make finished months taller)
-  const [p0, p1] = shown.pts, champ = shown.back > 0 && sides[1] && p0 !== p1 ? (p0 > p1 ? 0 : 1) : null;
-  const won = champ === null ? "" : ` style="text-decoration-color: ${colorOf(sides[champ], champ)}"`;
-  const label = champ === null ? `<span>${shown.short}</span>`
-    : `<span class="champ" title="${sides[champ].name} won ${shown.long}" aria-label="${shown.short}, won by ${sides[champ].name}">${shown.short} 🏆</span>`;
+  const champ = champion(shown.back);
+  const won = champ ? ` style="text-decoration-color: ${colorOf(champ, Math.max(0, sides.indexOf(champ)))}"` : "";
+  const label = !champ ? `<span>${shown.short}</span>`
+    : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} 🏆</span>`;
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
       ${tab(sides[0], 0)}
-      <div class="cal-score${fade}${champ === null ? "" : " has-champ"}"><b${score.length > 5 ? ' class="long"' : ""}${won}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span>${label}</div>
+      <div class="cal-score${fade}${champ ? " has-champ" : ""}"><b${score.length > 5 ? ' class="long"' : ""}${won}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span>${label}</div>
       ${tab(sides[1], 1)}
     </div>
     <div class="cal-sheet${turning ? (turning.to < turning.from ? " turning-up" : " turning-down") : ""}" style="grid-template-rows: auto repeat(${tall}, auto) auto">
