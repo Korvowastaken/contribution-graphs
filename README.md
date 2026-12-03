@@ -8,9 +8,16 @@ you flip through month by month, with this year's trend underneath.
 - **The calendar.** Two players face each other, one month per page. Each circle is a day, brighter the more was
   done. Hover or tap a day to see the numbers for both players; click it to keep them showing. The score for each
   week sits between the two, and ‹ › turn the page.
-- **The tabs** at the top of each side show the player's current streak (days in a row with at least one
-  contribution) and how much they've done today. A streak shows **at risk** in red when nothing's in yet
-  today and the day is nearly over (the last 6 hours before midnight; change `RISK_HOURS` in `js/config.js`).
+- **The tabs** at the top of each side show the player's current streak and how much they've done today. A
+  streak shows **at risk** in red when nothing's in yet today and the day is nearly over (the last 6 hours before
+  midnight; change `RISK_HOURS` in `js/config.js`).
+- **Streak**, top right, picks how streaks are kept:
+  - **With freezes**, the default: miss a day and the streak freezes (❄) instead of breaking. Thaw it with 20
+    contributions over the next 2 days and it carries on, without counting the missed day; miss another day first,
+    or fall short, and it breaks. One freeze a week, Monday to Sunday. Late in the day the tab says
+    **freezes tonight** while the week's freeze is still there, and **at risk** once it's been used. The rule is in
+    [`js/streak.js`](js/streak.js).
+  - **GitHub**: days in a row with at least one contribution, and one missed day breaks it.
 - **Score by**, top right, picks what the scores count:
   - **Contributions**: everything GitHub counts. The default.
   - **Points**: a day is worth 1 for any contribution, 2 from 2, 3 from 5 and 4 from 10 or more, so turning up
@@ -108,6 +115,7 @@ chats; `node bot/setup.mjs --off` takes it off.
 | `js/data.js` | Fetches everyone's contributions |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
 | `js/stats.js` | Points, streaks and the three ways to keep score |
+| `js/streak.js` | The streak with freezes, shared with the Telegram bot |
 | `js/calendar.js` | The calendar, its tabs and the page turn |
 | `js/chart.js` | This year's chart |
 | `js/players.js` | The players bar and + Add player |

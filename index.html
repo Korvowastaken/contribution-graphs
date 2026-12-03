@@ -14,6 +14,13 @@
 <main>
   <header class="top">
     <h1>Contribution calendar · <span id="date"></span></h1>
+    <div class="controls">
+    <div class="streak-mode" role="group" aria-labelledby="streak-label">
+      <span id="streak-label">Streak</span>
+      <button type="button" class="mode-btn" data-streak="freezes" aria-pressed="true">With freezes</button>
+      <span class="mode-sep" aria-hidden="true">/</span>
+      <button type="button" class="mode-btn" data-streak="github" aria-pressed="false">GitHub</button>
+    </div>
     <div class="metric" id="metric">
       <span id="metric-label">Score by</span>
       <button type="button" class="metric-btn" id="metric-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="metric-label metric-btn">
@@ -25,8 +32,10 @@
         <li role="option" id="metric-days" data-metric="days"><b>Days</b><span>Days with at least one contribution</span></li>
       </ul>
     </div>
+    </div>
   </header>
   <p class="metric-note" id="metric-note" aria-live="polite"></p>
+  <p class="metric-note" id="streak-note" aria-live="polite"></p>
 
   <div class="players">
     <span class="players-label">Players</span>

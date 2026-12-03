@@ -1,5 +1,6 @@
 import { state } from "./state.js";
 import { localToday } from "./util.js";
+import { freezeStreak } from "./streak.js";
 
 // A day's points: 1 for any contribution, 2 from 2, 3 from 5, and at most 4 from 10 up. The cap means
 // showing up every day of a week (7 points or more) beats one huge day (4), so spamming commits doesn't pay.
@@ -17,9 +18,16 @@ export const METRICS = {
     note: "Days: how many days each player made at least one contribution." },
 };
 
-// Days in a row with at least one contribution, over everything loaded (the past year), whatever month is shown.
-// Today, in the viewer's own time zone, doesn't break a streak while it's still going: an empty today is skipped.
+// A player's streak, the way picked in the header: with freezes (see streak.js) or GitHub's strict days in a row.
+// Either way today, in the viewer's own time zone, doesn't break it while it's still going.
 export function streaks(s) {
+  if (state.streak === "freezes") return freezeStreak(state.data.map(r => [r.date, r.counts[s]]), localToday());
+  return strictStreak(s);
+}
+
+// Days in a row with at least one contribution, over everything loaded (the past year), whatever month is shown.
+// An empty today is skipped.
+function strictStreak(s) {
   const { data } = state;
   const today = localToday();
   let longest = 0, run = 0;

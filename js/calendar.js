@@ -96,18 +96,24 @@ function tab(u, side) {
   const letters = `<div class="cal-letters">${["M", "T", "W", "T", "F", "S", "S"].map(l => `<span>${l}</span>`).join("")}</div>`;
   if (!u) return `<div><div class="cal-tab"><span class="cal-name">No rival yet</span><span class="cal-today">Add a player to start a duel</span></div>${letters}</div>`;
   const s = state.players.indexOf(u), c = rgb(colorOf(u, side));
-  const { current } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
+  const { current, frozen, canFreeze } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
   const bg = `background: rgba(${c}, 0.2)`; // a plain tint, so the writing on the tab stays easy to read
   // At risk only near the end of the day: nothing in yet, and RISK_HOURS or fewer left before midnight
   const now = new Date(), hoursLeft = 24 - now.getHours() - now.getMinutes() / 60;
-  const risk = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
+  const late = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
+  // With freezes, a miss tonight only freezes the streak while this week's freeze is still there; otherwise it's at risk
+  const risk = late && !canFreeze, freezing = late && canFreeze;
+  const flag = risk ? " at risk" : frozen ? " ❄" : freezing ? " · freezes tonight" : "";
+  const line = !row ? `GitHub shows today from ${githubDayStarts()}`
+    : frozen ? `Frozen: ${frozen.have} of ${frozen.need} to thaw, by ${fmt(frozen.by, { weekday: "short" })}`
+    : today ? `${plural(today, "contribution")} today` : "Nothing yet today";
   const name = state.players.length > 2
     ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
         `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
-      <span class="line">${name}<span class="cal-streak${risk ? " risk" : ""}">streak ${current}${risk ? " at risk" : ""}</span></span>
-      <span class="cal-today">${!row ? `GitHub shows today from ${githubDayStarts()}` : today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
+      <span class="line">${name}<span class="cal-streak${risk ? " risk" : frozen || freezing ? " frozen" : ""}">streak ${current}${flag}</span></span>
+      <span class="cal-today">${line}</span>
     </div>${letters}</div>`;
 }
 

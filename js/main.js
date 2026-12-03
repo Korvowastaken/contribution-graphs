@@ -2,7 +2,7 @@
 // and refreshes every 5 minutes. Each part of the page lives in its own module; there's no build step, so the
 // browser loads these files as they are.
 import { REFRESH_MS } from "./config.js";
-import { state, setMetric } from "./state.js";
+import { state, setMetric, setStreak } from "./state.js";
 import { initMetricMenu, showMetric } from "./metric-menu.js";
 import { initPlayers, drawPlayers } from "./players.js";
 import { load } from "./data.js";
@@ -49,6 +49,23 @@ initMetricMenu(m => {
   chart();
 });
 showMetric();
+
+// Streak: With freezes / GitHub, next to Score by
+const STREAK_NOTES = {
+  freezes: "Streaks with freezes: miss a day and the streak freezes instead of breaking. Thaw it with 20 contributions over the next 2 days. One freeze a week.",
+  github: "Streaks as GitHub counts them: days in a row, and one missed day breaks it.",
+};
+function showStreakMode() {
+  document.querySelectorAll(".mode-btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.streak === state.streak));
+  $("streak-note").textContent = STREAK_NOTES[state.streak];
+}
+document.querySelectorAll(".mode-btn").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.streak === state.streak) return;
+  setStreak(b.dataset.streak);
+  showStreakMode();
+  if (state.data && !isTurning()) drawCalendar();
+}));
+showStreakMode();
 
 initPlayers();
 drawPlayers();

@@ -5,6 +5,7 @@
   --faint: #625d53;      /* secondary text; still 5:1 on the paper */
   --rule: rgba(85, 82, 75, 0.25);
   --risk: #b8312e;       /* a streak about to break; dark enough to read as small text */
+  --ice: #2a6680;        /* a frozen streak; also dark enough for small text */
 }
 * { box-sizing: border-box; }
 body {
@@ -16,6 +17,21 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; font-size: 13px; color: var(--ink); }
 .top h1 { margin: 0; font: inherit; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 36px; }
+
+/* Streak: With freezes / GitHub, two words with the one in use underlined like Score by's button */
+.streak-mode { display: flex; align-items: center; gap: 10px; }
+.streak-mode #streak-label { margin-right: 2px; }
+.mode-btn {
+  min-height: 44px; padding: 4px 2px; cursor: pointer;
+  font: inherit; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
+  background: none; border: 0; border-bottom: 2px solid transparent;
+}
+.mode-btn:hover { color: var(--ink-strong); border-bottom-color: var(--rule); }
+.mode-btn[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
+.mode-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mode-sep { color: var(--faint); }
 
 /* Score by: a button that opens a card listing Contributions / Points / Days, in the same paper-and-ink as the rest */
 .metric { position: relative; display: flex; align-items: center; gap: 12px; }
@@ -89,6 +105,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal { margin-top: 18px; }
 .cal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); column-gap: 12px; }
 
+/* When one tab's writing wraps onto more lines, the other grows to match, so both rows of weekday letters line up */
+.cal-grid > div:has(> .cal-tab) { display: flex; flex-direction: column; }
+.cal-grid > div > .cal-tab { flex: 1; }
 .cal-tab {
   position: relative; display: flex; flex-direction: column; gap: 4px;
   padding: 14px 14px 10px; border: 2px solid var(--ink); border-radius: 14px 14px 0 0;
@@ -108,6 +127,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cal-streak { font-size: 13px; font-style: normal; font-weight: 600; color: var(--ink-strong); white-space: nowrap; }
 .cal-streak.risk { color: var(--risk); }
+.cal-streak.frozen { color: var(--ice); }
 .cal-today { font-size: 12px; font-weight: 500; color: var(--ink-strong); }
 .cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 11px; text-align: center; color: var(--ink); }
 .cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12px; }
