@@ -1,6 +1,6 @@
 import { RISK_HOURS } from "./config.js";
 import { state, duelPair, setDuel, colorOf } from "./state.js";
-import { points, streaks, METRICS } from "./stats.js";
+import { points, streaks, badges, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
@@ -38,6 +38,9 @@ function page(back, sides) {
   const last = new Date(y, m + 1, 0), today = localToday(), score = METRICS[state.metric].of;
   const idx = sides.map(u => u && state.players.indexOf(u));
   const colors = sides.map((u, side) => u && colorOf(u, side));
+  // With freezes, the days that froze a streak, and what became of each (see streak.js)
+  const ice = sides.map((u, side) => (u && state.streak === "freezes" ? streaks(idx[side]) : null));
+  const ICE = { frozen: s => `frozen ❄ ${s.frozen.have}/${s.frozen.need}`, thawed: () => "froze ❄ · thawed", melted: () => "froze ❄ · broke" };
   const pts = [0, 0], contrib = [0, 0], active = [0, 0];
   const dayRows = [[], []], weeks = [];
 
@@ -53,6 +56,8 @@ function page(back, sides) {
       if (!c && date === today) return dot("today", date, u.name, "Today", r ? "nothing yet" : `on GitHub from ${githubDayStarts()}`, side);
       if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
       const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
+      const mark = ice[side]?.marks.get(date);
+      if (!c && mark) return dot(`none ice ${mark}`, date, u.name, when, `nothing · ${ICE[mark](ice[side])}`, side);
       if (!c) return dot("none", date, u.name, when, "nothing", side);
       const p = points(c);
       return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: rgba(${rgb(colors[side])}, ${ALPHA[p]})`);
@@ -78,10 +83,25 @@ function page(back, sides) {
   return {
     back, pts, weeks, rows: weeks.length,
     short: first.toLocaleDateString("en-US", { month: "short" }),
+    long: first.toLocaleDateString("en-US", { month: "long" }),
     middle: extra => `<div class="cal-band-mid${extra}" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
     band: s => `<div class="cal-band-side${s ? " right" : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1">${arrow(s)}</div>`,
     side: s => `${dayRows[s].join("")}<div class="cal-end"></div>`,
   };
+}
+
+// The champion of a month that's over: the one top score of all the players (not just the two on show), kept the
+// way picked at the top right. The same rule as the 🏆 badges (see badges in stats.js): whole months only, so none for
+// the current month or for one the data starts partway through, none for a tie, and none without a rival. The bot's
+// month result always counts contributions, so with Points or Days picked here the two can name different champions.
+function champion(back) {
+  if (back <= 0 || state.players.length < 2) return null;
+  const first = iso(monthStart(back));
+  if (first < state.data[0].date) return null;
+  const score = METRICS[state.metric].of, month = first.slice(0, 7), totals = state.players.map(() => 0);
+  for (const r of state.data) if (r.date.startsWith(month)) r.counts.forEach((c, i) => (totals[i] += score(c)));
+  const top = Math.max(...totals);
+  return top > 0 && totals.filter(t => t === top).length === 1 ? state.players[totals.indexOf(top)] : null;
 }
 
 // A day: hover, tap or tab to it and its details show, on both players' sides at once; click it to keep them
@@ -96,19 +116,32 @@ function tab(u, side) {
   const letters = `<div class="cal-letters">${["M", "T", "W", "T", "F", "S", "S"].map(l => `<span>${l}</span>`).join("")}</div>`;
   if (!u) return `<div><div class="cal-tab"><span class="cal-name">No rival yet</span><span class="cal-today">Add a player to start a duel</span></div>${letters}</div>`;
   const s = state.players.indexOf(u), c = rgb(colorOf(u, side));
-  const { current } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
+  const { current, frozen, canFreeze } = streaks(s), row = state.byDate.get(localToday()), today = row ? row.counts[s] : 0;
   const bg = `background: rgba(${c}, 0.2)`; // a plain tint, so the writing on the tab stays easy to read
   // At risk only near the end of the day: nothing in yet, and RISK_HOURS or fewer left before midnight
   const now = new Date(), hoursLeft = 24 - now.getHours() - now.getMinutes() / 60;
-  const risk = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
+  const late = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
+  // With freezes, a miss tonight only freezes the streak while this week's freeze is still there; otherwise it's at risk
+  const risk = late && !canFreeze, freezing = late && canFreeze;
+  const flag = risk ? " at risk" : frozen ? " ❄" : freezing ? " · freezes tonight" : "";
+  const line = !row ? `GitHub shows today from ${githubDayStarts()}`
+    : frozen ? `Frozen: ${frozen.have} of ${frozen.need} to thaw, by ${fmt(frozen.by, { weekday: "short" })}`
+    : today ? `${plural(today, "contribution")} today` : "Nothing yet today";
   const name = state.players.length > 2
     ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
         `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
-      <span class="line">${name}<span class="cal-streak${risk ? " risk" : ""}">streak ${current}${risk ? " at risk" : ""}</span></span>
-      <span class="cal-today">${!row ? `GitHub shows today from ${githubDayStarts()}` : today ? `${plural(today, "contribution")} today` : "Nothing yet today"}</span>
+      <span class="line">${name}<span class="cal-streak${risk ? " risk" : frozen || freezing ? " frozen" : ""}">streak ${current}${flag}</span></span>
+      <span class="line"><span class="cal-today">${line}</span>${badgeRow(s)}</span>
     </div>${letters}</div>`;
+}
+
+// A player's badges, at the end of their tab's second line. Each says what it's for on hover and to screen readers.
+function badgeRow(s) {
+  const list = badges(s);
+  return list.length ? `<span class="cal-badges">${list.map(b =>
+    `<span class="badge" title="${b.title}" aria-label="${b.title}">${b.icon}${b.n > 1 ? `<small>${b.n}</small>` : ""}</span>`).join("")}</span>` : "";
 }
 
 // The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
@@ -132,11 +165,20 @@ export function drawCalendar() {
   const sidePages = s => pages.map(p =>
     `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 2 / span ${p.rows + 1}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
+  // A month that's over has a champion: the score underlined in their color like a won week, and a 🏆 (their name
+  // shows on hover and is read out, without taking a line that would make finished months taller)
+  const champ = champion(shown.back);
+  // In the champion's color when they're one of the two on show; otherwise a plain ink underline, since past five
+  // players a color only says which side someone is on, and an off-page champion has no side
+  const side = champ ? sides.indexOf(champ) : -1;
+  const won = champ ? ` style="text-decoration-color: ${side >= 0 ? colorOf(champ, side) : "var(--ink-strong)"}"` : "";
+  const label = !champ ? `<span>${shown.short}</span>`
+    : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} 🏆</span>`;
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
       ${tab(sides[0], 0)}
-      <div class="cal-score${fade}"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
+      <div class="cal-score${fade}${champ ? " has-champ" : ""}"><b${score.length > 5 ? ' class="long"' : ""}${won}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span>${label}</div>
       ${tab(sides[1], 1)}
     </div>
     <div class="cal-sheet${turning ? (turning.to < turning.from ? " turning-up" : " turning-down") : ""}" style="grid-template-rows: auto repeat(${tall}, auto) auto">

@@ -14,6 +14,13 @@
 <main>
   <header class="top">
     <h1>Contribution calendar · <span id="date"></span></h1>
+    <div class="controls">
+    <div class="streak-mode" role="group" aria-labelledby="streak-label">
+      <span id="streak-label">Streak</span>
+      <button type="button" class="mode-btn" data-streak="freezes" aria-pressed="true">With freezes</button>
+      <span class="mode-sep" aria-hidden="true">/</span>
+      <button type="button" class="mode-btn" data-streak="github" aria-pressed="false">GitHub</button>
+    </div>
     <div class="metric" id="metric">
       <span id="metric-label">Score by</span>
       <button type="button" class="metric-btn" id="metric-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="metric-label metric-btn">
@@ -25,13 +32,16 @@
         <li role="option" id="metric-days" data-metric="days"><b>Days</b><span>Days with at least one contribution</span></li>
       </ul>
     </div>
+    </div>
   </header>
   <p class="metric-note" id="metric-note" aria-live="polite"></p>
+  <p class="metric-note" id="streak-note" aria-live="polite"></p>
 
   <div class="players">
     <span class="players-label">Players</span>
     <span class="player-chips" id="player-chips"></span>
     <button type="button" class="add-btn" id="add-btn" aria-expanded="false" aria-controls="add-form">+ Add player</button>
+    <a class="group-link" id="group-link" target="_blank" rel="noopener" hidden>Telegram group ↗</a>
   </div>
   <form class="add-form" id="add-form" hidden>
     <label for="add-name">GitHub username</label>
@@ -62,7 +72,7 @@
     </div>
   </section>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. A streak is days in a row with at least one contribution; today doesn't break it until it's over. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. Streaks are kept the way picked at the top, with freezes or as GitHub counts them; either way, today doesn't break one until it's over. Badges on the tabs: 🔥 a streak of 30 days or more, ⚡ a day of 50 or more contributions, 🏆 months won, all over the past year. <span id="stamp"></span></p>
 </main>
 
 <script type="module" src="js/main.js"></script>

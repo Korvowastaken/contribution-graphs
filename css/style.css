@@ -5,6 +5,7 @@
   --faint: #625d53;      /* secondary text; still 5:1 on the paper */
   --rule: rgba(85, 82, 75, 0.25);
   --risk: #b8312e;       /* a streak about to break; dark enough to read as small text */
+  --ice: #2a6680;        /* a frozen streak; also dark enough for small text */
 }
 * { box-sizing: border-box; }
 body {
@@ -16,6 +17,21 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; font-size: 13px; color: var(--ink); }
 .top h1 { margin: 0; font: inherit; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 36px; }
+
+/* Streak: With freezes / GitHub, two words with the one in use underlined like Score by's button */
+.streak-mode { display: flex; align-items: center; gap: 10px; }
+.streak-mode #streak-label { margin-right: 2px; }
+.mode-btn {
+  min-height: 44px; padding: 4px 2px; cursor: pointer;
+  font: inherit; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
+  background: none; border: 0; border-bottom: 2px solid transparent;
+}
+.mode-btn:hover { color: var(--ink-strong); border-bottom-color: var(--rule); }
+.mode-btn[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
+.mode-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mode-sep { color: var(--faint); }
 
 /* Score by: a button that opens a card listing Contributions / Points / Days, in the same paper-and-ink as the rest */
 .metric { position: relative; display: flex; align-items: center; gap: 12px; }
@@ -65,6 +81,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   background: none; border: 1px dashed var(--ink-strong); border-radius: 999px; padding: 0 14px; min-height: 34px; cursor: pointer;
 }
 .add-btn:hover, .add-btn[aria-expanded="true"] { border-style: solid; background: rgba(85, 82, 75, 0.08); }
+/* The group chat, pushed to the end of the players' line */
+.group-link {
+  margin-left: auto; display: inline-flex; align-items: center; min-height: 34px; padding: 0 2px;
+  font-style: normal; font-weight: 600; color: var(--ink-strong); text-decoration: none; border-bottom: 2px solid var(--ink-strong);
+}
+.group-link:hover { border-bottom-color: var(--ice); color: var(--ice); }
+.group-link:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: 2px; }
+.group-link[hidden] { display: none; }
 .chip-x:focus-visible, .add-btn:focus-visible, .add-form button:focus-visible, .add-form input:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: 2px; }
 .add-form {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 10px; max-width: 640px; margin-top: 12px; padding: 14px 16px;
@@ -89,6 +113,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal { margin-top: 18px; }
 .cal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); column-gap: 12px; }
 
+/* When one tab's writing wraps onto more lines, the other grows to match, so both rows of weekday letters line up */
+.cal-grid > div:has(> .cal-tab) { display: flex; flex-direction: column; }
+.cal-grid > div > .cal-tab { flex: 1; }
 .cal-tab {
   position: relative; display: flex; flex-direction: column; gap: 4px;
   padding: 14px 14px 10px; border: 2px solid var(--ink); border-radius: 14px 14px 0 0;
@@ -108,13 +135,22 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cal-streak { font-size: 13px; font-style: normal; font-weight: 600; color: var(--ink-strong); white-space: nowrap; }
 .cal-streak.risk { color: var(--risk); }
+.cal-streak.frozen { color: var(--ice); }
 .cal-today { font-size: 12px; font-weight: 500; color: var(--ink-strong); }
+/* Badges at the end of a tab's second line: 🔥 a 30-day streak, ⚡ a 50-contribution day, 🏆 months won */
+.cal-badges { display: inline-flex; gap: 6px; font-style: normal; white-space: nowrap; cursor: default; }
+.badge { font-size: 13px; line-height: 1; letter-spacing: 0; }
+.badge small { font-size: 10px; font-weight: 600; margin-left: 1px; color: var(--ink-strong); }
 .cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 11px; text-align: center; color: var(--ink); }
 .cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12px; }
 .cal-score b { font-size: 30px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; white-space: nowrap; color: var(--ink-strong); }
 .cal-score b.long { font-size: 22px; }
 .cal-score span { font-size: 11px; line-height: 1.3; color: var(--ink); text-align: center; }
 .cal-score .unit-short { display: none; }
+/* A finished month's champion: the score underlined in their color, and a 🏆 */
+/* drawn as an underline so it takes no room: a finished month is exactly as tall as the current one */
+.cal-score.has-champ b { text-decoration: underline 3px; text-underline-offset: 7px; text-decoration-skip-ink: none; }
+.cal-score .champ { font-style: normal; font-weight: 600; color: var(--ink-strong); cursor: default; }
 
 /* The sheet: each player's page on either side, the month's name and the week scores in the middle (see
    drawCalendar). The pages line their rows up with the sheet's through subgrid, so days and scores stay level.
@@ -192,6 +228,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 }
 .cal-dot.none { border: 1.5px solid rgba(85, 82, 75, 0.4); }
 .cal-dot.today { border: 2px dashed var(--ink); }
+/* A missed day that froze a streak: a snowflake in the ice ink, faded if the streak broke anyway */
+.cal-dot.ice { border-color: var(--ice); color: var(--ice); }
+.cal-dot.ice::after {
+  content: "\2744\FE0E"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 13px; font-style: normal; line-height: 1;
+}
+.cal-dot.ice.frozen { border-style: dashed; border-width: 2px; }
+.cal-dot.ice.melted { border-color: rgba(42, 102, 128, 0.4); color: rgba(42, 102, 128, 0.5); }
 .cal-dot.later { border: 1px dotted rgba(85, 82, 75, 0.45); cursor: default; }
 .cal-dot.blank { visibility: hidden; }
 .cal-dot:focus-visible, .cal-dot.tip-on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px rgba(70, 67, 61, 0.5); }
@@ -259,6 +303,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-score b.long { font-size: 12px; }
   .cal-score .unit { display: none; }
   .cal-score .unit-short { display: inline; }
+  .cal-score.has-champ b { text-decoration-thickness: 2px; text-underline-offset: 3px; }
   .cal-score span { font-size: 10px; letter-spacing: 0.04em; }
   .cal-today { font-size: 11px; }
   .cal-week { font-size: 13px; }
@@ -268,4 +313,10 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-streak { font-size: 11px; letter-spacing: 0.06em; white-space: normal; }
   .tooltip { white-space: normal; font-size: 11px; letter-spacing: 0.06em; }
   .metric-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
+}
+
+/* The narrowest phones: just enough tighter that a full 13-letter name like KORVOWASTAKEN fits on one line */
+@media (max-width: 360px) {
+  .cal-tab { padding-left: 7px; padding-right: 7px; }
+  .cal-name, .cal-pick { font-size: 10.5px; letter-spacing: 0.02em; }
 }

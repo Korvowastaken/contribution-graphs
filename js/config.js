@@ -9,3 +9,15 @@ export const REFRESH_MS = 5 * 60 * 1000;
 
 // A streak shows "at risk" when nothing's in yet today and this many hours or fewer are left before midnight
 export const RISK_HOURS = 6;
+
+// The Telegram bot (bot/): the time zone the group's day runs on, and each player's Telegram
+// username, so the reminder pings them. Anyone left out is named by their GitHub username, without a ping.
+export const TIME_ZONE = "Africa/Addis_Ababa";
+export const TELEGRAM = {
+  korvowastaken: "korvowastaken",
+  SammyG02: "makuuna_hatata",
+};
+
+// The group's Telegram invite link (in Telegram: the group's info > Invite link). When it's set, the page shows a
+// "Telegram group" link beside the players so anyone can find the group; when it's empty, the link isn't shown.
+export const TELEGRAM_GROUP = "";
