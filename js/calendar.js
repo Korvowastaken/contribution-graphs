@@ -91,8 +91,9 @@ function page(back, sides) {
 }
 
 // The champion of a month that's over: the one top score of all the players (not just the two on show), kept the
-// way picked at the top right. The same as the 🏆 badges (see badges in stats.js) and the bot: whole months only, so
-// none for the current month or for one the data starts partway through, and none for a tie.
+// way picked at the top right. The same rule as the 🏆 badges (see badges in stats.js): whole months only, so none for
+// the current month or for one the data starts partway through, none for a tie, and none without a rival. The bot's
+// month result always counts contributions, so with Points or Days picked here the two can name different champions.
 function champion(back) {
   if (back <= 0 || state.players.length < 2) return null;
   const first = iso(monthStart(back));
@@ -167,7 +168,10 @@ export function drawCalendar() {
   // A month that's over has a champion: the score underlined in their color like a won week, and a 🏆 (their name
   // shows on hover and is read out, without taking a line that would make finished months taller)
   const champ = champion(shown.back);
-  const won = champ ? ` style="text-decoration-color: ${colorOf(champ, Math.max(0, sides.indexOf(champ)))}"` : "";
+  // In the champion's color when they're one of the two on show; otherwise a plain ink underline, since past five
+  // players a color only says which side someone is on, and an off-page champion has no side
+  const side = champ ? sides.indexOf(champ) : -1;
+  const won = champ ? ` style="text-decoration-color: ${side >= 0 ? colorOf(champ, side) : "var(--ink-strong)"}"` : "";
   const label = !champ ? `<span>${shown.short}</span>`
     : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} 🏆</span>`;
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;

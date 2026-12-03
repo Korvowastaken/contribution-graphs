@@ -48,6 +48,9 @@ export function badges(s) {
   if (longest >= BADGE_STREAK) out.push({ icon: "🔥", title: `A ${longest}-day streak this past year` });
   const best = data.reduce((m, r) => (r.counts[s] > m.counts[s] ? r : m), data[0]);
   if (best.counts[s] >= BADGE_DAY) out.push({ icon: "⚡", title: `${best.counts[s]} contributions in one day, ${fmt(best.date, { month: "short", day: "numeric" })}` });
+  // Winning a month takes a rival: with only one player loaded there's nobody to beat (the same as champion() in
+  // calendar.js, which crowns nobody then either)
+  if (state.players.length < 2) return out;
   const thisMonth = localToday().slice(0, 7), months = new Map();
   for (const r of data) {
     const m = r.date.slice(0, 7);

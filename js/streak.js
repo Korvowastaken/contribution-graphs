@@ -12,17 +12,19 @@ export const weekOf = d => shift(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 
 // days: [[date, count]] oldest first, every day; today: the date the day isn't over on yet (an empty today is no miss).
 // Returns the streak now and the longest, the freeze still waiting to thaw if there is one ({ day, by, have, need }),
 // whether a miss today would freeze rather than break, and what became of each freeze (date → "thawed", "melted"
-// or "frozen" while it still waits), for marking on the calendar.
+// or "frozen" while it still waits), for marking on the calendar, and each thaw: the day it froze, the day it thawed,
+// and the streak's length before and after ({ day, on, from, to }), so the bot can tell of a thaw (and any milestone
+// it jumps over) after the fact.
 export function freezeStreak(days, today) {
   let run = 0, longest = 0, ice = null, used = null;
-  const marks = new Map();
+  const marks = new Map(), thaws = [];
   for (const [d, c] of days) {
     if (d > today) break;
     const over = d < today;
     if (ice) {
       ice.have += c;
       if (c) ice.days++;
-      if (ice.have >= THAW) { run += ice.days; marks.set(ice.day, "thawed"); ice = null; }
+      if (ice.have >= THAW) { thaws.push({ day: ice.day, on: d, from: run, to: run + ice.days }); run += ice.days; marks.set(ice.day, "thawed"); ice = null; }
       else if (over && (!c || d === ice.by)) { marks.set(ice.day, "melted"); run = c ? ice.days : 0; ice = null; }
     } else if (c) run++;
     else if (over) {
@@ -33,7 +35,7 @@ export function freezeStreak(days, today) {
   }
   if (ice) marks.set(ice.day, "frozen");
   return {
-    current: run, longest, marks,
+    current: run, longest, marks, thaws,
     frozen: ice && { day: ice.day, by: ice.by, have: ice.have, need: THAW },
     canFreeze: !ice && run > 0 && weekOf(today) !== used,
   };

@@ -4,7 +4,8 @@
 //            result first, and on the 1st last month's champion
 //   6pm      a reminder for anyone with nothing in yet, when the site starts showing "at risk"
 //   11pm     the day's end: how the day went, and a last call for anyone still on nothing
-//   8am-11pm streak milestones, new records, and someone taking the lead for the week, as they happen
+//   8am-11pm a frozen streak thawing, streak milestones, new records, and someone taking the lead for the week, as they
+//            happen (a thaw late at night is told the next morning)
 //
 // It remembers what it has sent in a small state file (kept between runs by the workflow), so a run that comes late
 // still sends what's due, and nothing goes out twice.
