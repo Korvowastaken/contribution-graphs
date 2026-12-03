@@ -297,3 +297,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .tooltip { white-space: normal; font-size: 11px; letter-spacing: 0.06em; }
   .metric-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
 }
+
+/* The narrowest phones: just enough tighter that a full 13-letter name like KORVOWASTAKEN fits on one line */
+@media (max-width: 360px) {
+  .cal-tab { padding-left: 7px; padding-right: 7px; }
+  .cal-name, .cal-pick { font-size: 10.5px; letter-spacing: 0.02em; }
+}
