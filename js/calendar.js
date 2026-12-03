@@ -38,6 +38,9 @@ function page(back, sides) {
   const last = new Date(y, m + 1, 0), today = localToday(), score = METRICS[state.metric].of;
   const idx = sides.map(u => u && state.players.indexOf(u));
   const colors = sides.map((u, side) => u && colorOf(u, side));
+  // With freezes, the days that froze a streak, and what became of each (see streak.js)
+  const ice = sides.map((u, side) => (u && state.streak === "freezes" ? streaks(idx[side]) : null));
+  const ICE = { frozen: s => `frozen ❄ ${s.frozen.have}/${s.frozen.need}`, thawed: () => "froze ❄ · thawed", melted: () => "froze ❄ · broke" };
   const pts = [0, 0], contrib = [0, 0], active = [0, 0];
   const dayRows = [[], []], weeks = [];
 
@@ -53,6 +56,8 @@ function page(back, sides) {
       if (!c && date === today) return dot("today", date, u.name, "Today", r ? "nothing yet" : `on GitHub from ${githubDayStarts()}`, side);
       if (!r || (!c && date > today)) return `<span class="cal-day"><span class="cal-dot later"></span></span>`;
       const when = `${fmt(date, { weekday: "short" })} ${fmt(date)}`;
+      const mark = ice[side]?.marks.get(date);
+      if (!c && mark) return dot(`none ice ${mark}`, date, u.name, when, `nothing · ${ICE[mark](ice[side])}`, side);
       if (!c) return dot("none", date, u.name, when, "nothing", side);
       const p = points(c);
       return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: rgba(${rgb(colors[side])}, ${ALPHA[p]})`);

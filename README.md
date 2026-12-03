@@ -15,7 +15,8 @@ you flip through month by month, with this year's trend underneath.
   - **With freezes**, the default: miss a day and the streak freezes (❄) instead of breaking. Thaw it with 20
     contributions over the next 2 days and it carries on, without counting the missed day; miss another day first,
     or fall short, and it breaks. One freeze a week, Monday to Sunday. Late in the day the tab says
-    **freezes tonight** while the week's freeze is still there, and **at risk** once it's been used. The rule is in
+    **freezes tonight** while the week's freeze is still there, and **at risk** once it's been used. On the calendar, a day that froze a streak shows a ❄, faded if the streak
+    broke anyway. The rule is in
     [`js/streak.js`](js/streak.js).
   - **GitHub**: days in a row with at least one contribution, and one missed day breaks it.
 - **Score by**, top right, picks what the scores count:

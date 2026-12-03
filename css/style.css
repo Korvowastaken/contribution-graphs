@@ -212,6 +212,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 }
 .cal-dot.none { border: 1.5px solid rgba(85, 82, 75, 0.4); }
 .cal-dot.today { border: 2px dashed var(--ink); }
+/* A missed day that froze a streak: a snowflake in the ice ink, faded if the streak broke anyway */
+.cal-dot.ice { border-color: var(--ice); color: var(--ice); }
+.cal-dot.ice::after {
+  content: "\2744\FE0E"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 13px; font-style: normal; line-height: 1;
+}
+.cal-dot.ice.frozen { border-style: dashed; border-width: 2px; }
+.cal-dot.ice.melted { border-color: rgba(42, 102, 128, 0.4); color: rgba(42, 102, 128, 0.5); }
 .cal-dot.later { border: 1px dotted rgba(85, 82, 75, 0.45); cursor: default; }
 .cal-dot.blank { visibility: hidden; }
 .cal-dot:focus-visible, .cal-dot.tip-on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px rgba(70, 67, 61, 0.5); }
