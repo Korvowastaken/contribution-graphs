@@ -83,6 +83,7 @@ function page(back, sides) {
   return {
     back, pts, weeks, rows: weeks.length,
     short: first.toLocaleDateString("en-US", { month: "short" }),
+    long: first.toLocaleDateString("en-US", { month: "long" }),
     middle: extra => `<div class="cal-band-mid${extra}" style="grid-column: 2; grid-row: 1"><b>${title}</b><span>${totals}</span></div>`,
     band: s => `<div class="cal-band-side${s ? " right" : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 1">${arrow(s)}</div>`,
     side: s => `${dayRows[s].join("")}<div class="cal-end"></div>`,
@@ -143,11 +144,17 @@ export function drawCalendar() {
   const sidePages = s => pages.map(p =>
     `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 2 / span ${p.rows + 1}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
+  // A month that's over has a champion: the score underlined in their color like a won week, and a 🏆 (their name
+  // shows on hover and is read out, without taking a line that would make finished months taller)
+  const [p0, p1] = shown.pts, champ = shown.back > 0 && sides[1] && p0 !== p1 ? (p0 > p1 ? 0 : 1) : null;
+  const won = champ === null ? "" : ` style="text-decoration-color: ${colorOf(sides[champ], champ)}"`;
+  const label = champ === null ? `<span>${shown.short}</span>`
+    : `<span class="champ" title="${sides[champ].name} won ${shown.long}" aria-label="${shown.short}, won by ${sides[champ].name}">${shown.short} 🏆</span>`;
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
       ${tab(sides[0], 0)}
-      <div class="cal-score${fade}"><b${score.length > 5 ? ' class="long"' : ""}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span><span>${shown.short}</span></div>
+      <div class="cal-score${fade}${champ === null ? "" : " has-champ"}"><b${score.length > 5 ? ' class="long"' : ""}${won}>${score}</b><span><span class="unit">${METRICS[state.metric].unit}</span><span class="unit-short">${METRICS[state.metric].short}</span></span>${label}</div>
       ${tab(sides[1], 1)}
     </div>
     <div class="cal-sheet${turning ? (turning.to < turning.from ? " turning-up" : " turning-down") : ""}" style="grid-template-rows: auto repeat(${tall}, auto) auto">

@@ -136,6 +136,34 @@ export function weekResult(players, today) {
     verdict, "", ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`)].join("\n");
 }
 
+// Months: everyone's contributions from the 1st through the given day, and how many days they were active
+const monthOf = d => d.slice(0, 8) + "01";
+const activeDays = (p, start, through) => { let n = 0; for (let d = start; d <= through; d = shift(d, 1)) n += count(p, d) ? 1 : 0; return n; };
+const monthRows = (players, start, through) =>
+  ranked(players.map(p => ({ name: p.name, n: week(p, start, through), days: activeDays(p, start, through) })), "n");
+const monthLines = rows => rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`);
+
+// The 1st of the month, in the morning: last month's champion
+export function monthResult(players, today) {
+  const end = dayBefore(monthOf(today)), start = monthOf(end), name = show(end, { month: "long" });
+  const rows = monthRows(players, start, end), [first, second] = rows;
+  const verdict = !first.n ? `Nobody contributed in ${name}.`
+    : second && second.n === first.n ? `${name} ends in a tie, ${first.n} each.`
+    : `🏆 ${b(first.name)} is ${name}'s champion${second ? `, ${first.n} to ${second.n}` : ""}.`;
+  return [`<b>${name}</b>, the month's result`, verdict, "", ...monthLines(rows)].join("\n");
+}
+
+// /month: this month so far
+export function monthBoard(players, today) {
+  const rows = monthRows(players, monthOf(today), today), [first, second] = rows;
+  const verdict = !first.n ? "Nobody's on the board yet."
+    : second && second.n === first.n ? `Tied at the top, ${first.n} each.`
+    : `${b(first.name)} leads${second ? ` by ${first.n - second.n}` : ""}.`;
+  return [`<b>${show(today, { month: "long" })} so far</b>, to the ${show(today, { day: "numeric" })}${ordinal(+today.slice(8))}`,
+    ...monthLines(rows), "", verdict].join("\n");
+}
+const ordinal = n => (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
 const MILESTONES = [7, 14, 30, 50, 100, 150, 200, 250, 300, 365];
 // A record only counts once there's a real one to beat
 const RECORD_FLOOR = 5;

@@ -143,6 +143,10 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-score b.long { font-size: 22px; }
 .cal-score span { font-size: 11px; line-height: 1.3; color: var(--ink); text-align: center; }
 .cal-score .unit-short { display: none; }
+/* A finished month's champion: the score underlined in their color, and a 🏆 */
+/* drawn as an underline so it takes no room: a finished month is exactly as tall as the current one */
+.cal-score.has-champ b { text-decoration: underline 3px; text-underline-offset: 7px; text-decoration-skip-ink: none; }
+.cal-score .champ { font-style: normal; font-weight: 600; color: var(--ink-strong); cursor: default; }
 
 /* The sheet: each player's page on either side, the month's name and the week scores in the middle (see
    drawCalendar). The pages line their rows up with the sheet's through subgrid, so days and scores stay level.
@@ -295,6 +299,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-score b.long { font-size: 12px; }
   .cal-score .unit { display: none; }
   .cal-score .unit-short { display: inline; }
+  .cal-score.has-champ b { text-decoration-thickness: 2px; text-underline-offset: 3px; }
   .cal-score span { font-size: 10px; letter-spacing: 0.04em; }
   .cal-today { font-size: 11px; }
   .cal-week { font-size: 13px; }

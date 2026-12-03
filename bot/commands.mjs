@@ -1,6 +1,6 @@
 // Answers the commands people type in the group. Telegram sends each message to api/telegram.js, which hands it here.
 
-import { now, load, todayBoard, weekBoard, streakBoard, morning, weekResult } from "./game.mjs";
+import { now, load, todayBoard, weekBoard, monthBoard, streakBoard, morning, weekResult, monthResult } from "./game.mjs";
 import { send, me } from "./telegram.mjs";
 
 const SITE = "https://contribution-graphs.vercel.app";
@@ -9,9 +9,11 @@ const SITE = "https://contribution-graphs.vercel.app";
 export const COMMANDS = {
   today: ["Who has what in today", todayBoard],
   week: ["This week so far, Monday to today", weekBoard],
+  month: ["This month so far", monthBoard],
   streaks: ["Everyone's streak, frozen or not, and their best", streakBoard],
   yesterday: ["Yesterday's scoreboard", morning],
   lastweek: ["How last week ended", weekResult],
+  lastmonth: ["Last month's champion", monthResult],
   help: ["What the bot does", () => help()],
 };
 
@@ -20,7 +22,7 @@ const help = () => [
   "",
   ...Object.entries(COMMANDS).filter(([c]) => c !== "help").map(([c, [about]]) => `/${c}  ${about}`),
   "",
-  "Every day at 9am: yesterday's scoreboard (and on Mondays, who won the week). At 6pm: a reminder for anyone with nothing in yet. At 11pm: how the day went, with a last call. And news as it happens: streak milestones, records, a new leader for the week.",
+  "Every day at 9am: yesterday's scoreboard (on Mondays, who won the week, and on the 1st, last month's champion). At 6pm: a reminder for anyone with nothing in yet. At 11pm: how the day went, with a last call. And news as it happens: streak milestones, records, a new leader for the week.",
   "",
   SITE,
 ].join("\n");

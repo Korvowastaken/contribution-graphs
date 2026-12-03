@@ -7,7 +7,8 @@ you flip through month by month, with this year's trend underneath.
 
 - **The calendar.** Two players face each other, one month per page. Each circle is a day, brighter the more was
   done. Hover or tap a day to see the numbers for both players; click it to keep them showing. The score for each
-  week sits between the two, and ‹ › turn the page.
+  week sits between the two, and ‹ › turn the page. A month that's over shows its winner: the month's score
+  underlined in their color, with a 🏆.
 - **The tabs** at the top of each side show the player's current streak and how much they've done today. A
   streak shows **at risk** in red when nothing's in yet today and the day is nearly over (the last 6 hours before
   midnight; change `RISK_HOURS` in `js/config.js`).
@@ -55,8 +56,8 @@ On Vercel it deploys as a static site as it is.
 
 A bot keeps the group's Telegram chat in the game. Times are in the time zone set in `js/config.js`.
 
-- **9am:** yesterday's scoreboard, the streaks going, and any streak that ended. On Mondays, also who won last
-  week (Monday to Sunday, as on the calendar).
+- **9am:** yesterday's scoreboard, the streaks going, and any streak that froze or ended. On Mondays, also who won
+  last week (Monday to Sunday, as on the calendar), and on the 1st, last month's champion 🏆.
 - **6pm:** a reminder naming anyone with nothing in yet and the streak they'd lose (when the site starts showing
   **at risk**). If everyone's in, it stays quiet.
 - **11pm:** the day's end: everyone's count, who took the day, and a last call for anyone still on nothing. The
@@ -95,7 +96,9 @@ Anyone in the group can ask the bot:
 | `/week` | This week so far, Monday to today, and who leads |
 | `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
 | `/yesterday` | Yesterday's scoreboard |
+| `/month` | This month so far, with each player's active days |
 | `/lastweek` | How last week ended |
+| `/lastmonth` | Last month's champion |
 | `/help` | What the bot does |
 
 Answering needs a server, so these run as a Vercel function, [`api/telegram.js`](api/telegram.js), on a deployment
