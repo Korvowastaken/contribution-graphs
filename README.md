@@ -67,8 +67,8 @@ the Actions cache, so nothing goes out twice. To set it up:
    week's result right away.
 
 To ping people in the reminders rather than just name them, add their Telegram usernames to `TELEGRAM` in
-`js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late, and pauses them in
-a repo with no activity for 60 days.
+`js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late. It would switch them off
+after 60 days without a commit, so each run tells GitHub the job is still in use.
 
 ### Commands
 

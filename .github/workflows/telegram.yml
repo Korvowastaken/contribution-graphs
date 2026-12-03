@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: write    # only for the last step, to keep the schedule from being switched off
 
 # One run at a time, so two never answer from the same saved state
 concurrency:
@@ -46,3 +47,11 @@ jobs:
         with:
           path: .bot-state.json
           key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
+      # GitHub switches off scheduled workflows in a repo with no commits for 60 days. Re-enabling this one on every
+      # run counts as activity, so the bot keeps going for as long as it's used.
+      - name: Keep the schedule on
+        if: always()
+        continue-on-error: true
+        run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/telegram.yml/enable
+        env:
+          GH_TOKEN: ${{ github.token }}
