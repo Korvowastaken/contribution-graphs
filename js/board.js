@@ -36,7 +36,7 @@ const monthName = first => fmt(iso(first), { month: "long" }) + (first.getFullYe
 
 // The heading's month or year as a menu (menu.js): [value, name] options, newest first
 function titleMenu(what, title, opts, chosen) {
-  return `<span class="menu board-pick">
+  return `<span class="menu board-pick" data-menu="board-${what}">
     <button type="button" class="menu-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${what}: ${title}"><span class="menu-current">${title}</span>${CARET}</button>
     <ul class="menu-list" role="listbox" aria-label="${what}" tabindex="-1" hidden>${opts.map(([v, name]) =>
       `<li role="option" id="board-${what.toLowerCase()}-${v}" data-value="${v}" aria-selected="${v === chosen}"><b>${name}</b></li>`).join("")}</ul>
@@ -101,12 +101,13 @@ export function drawBoard() {
     let score = 0, contrib = 0, active = 0;
     for (const c of counts ?? []) { score += metric.of(c); contrib += c; if (c) active++; }
     return { u, s, score, contrib, active, counts, best: past && counts ? bestRun(counts) : 0 };
-  }).sort((a, b) => b.score - a.score || a.u.i - b.u.i);
+  // Anyone whose year is still on the way goes last, with no place yet
+  }).sort((a, b) => !a.counts - !b.counts || b.score - a.score || a.u.i - b.u.i);
   const waiting = board.filter(r => !r.counts);
   const top = board[0].score;
 
   // Equal scores share a place
-  const place = board.map((r, i) => board.findIndex(q => q.score === r.score) + 1);
+  const place = board.map(r => (r.counts ? board.findIndex(q => q.counts && q.score === r.score) + 1 : null));
   // The line under each name says what the score doesn't: days active when scoring by contributions or points,
   // contributions when scoring by days
   const detail = r => state.metric === "days" ? plural(r.contrib, "contribution") : `${r.active} of ${days} days`;
@@ -119,7 +120,7 @@ export function drawBoard() {
     $("board-title").innerHTML = isMonth ? titleMenu("Month", title, months(), state.monthsBack) : titleMenu("Year", title, years(), year);
     const menu = $("board-title").querySelector(".menu");
     initMenu(menu, v => { if (isMonth) onMonth(+v); else { year = +v; drawBoard(); } });
-    if (hadFocus) menu.querySelector(".menu-btn").focus();
+    if (hadFocus && menu.querySelector(".menu-list").hidden) menu.querySelector(".menu-btn").focus();
   }
   const note = waiting.length ? (loadingHistory() ? `loading ${year}…` : `couldn't load ${waiting.map(r => r.u.name).join(", ")}`) : "";
   $("board-sub").textContent = [sub, metric.unit === "pts" ? "points" : metric.unit, note].filter(Boolean).join(" · ");
@@ -133,8 +134,8 @@ export function drawBoard() {
     const width = top ? (r.score / top) * 100 : 0;
     const tied = place.filter(p => p === place[i]).length > 1;
     return `<li class="row${shown ? " shown" : ""}" style="--c: ${c}">
-      <button type="button" data-name="${r.u.name}" aria-label="${place[i]}${tied ? ", tied" : ""}: ${r.u.name}, ${r.score} ${metric.unit}${shown ? ", on the calendar" : ". Show on the calendar"}">
-        <span class="rank">${place[i]}</span>
+      <button type="button" data-name="${r.u.name}" aria-label="${!r.counts ? `${r.u.name}, ${loadingHistory() ? "loading" : "couldn't load"}` : `${place[i]}${tied ? ", tied" : ""}: ${r.u.name}, ${r.score} ${metric.unit}`}${shown ? ", on the calendar" : ". Show on the calendar"}">
+        <span class="rank">${place[i] ?? ""}</span>
         <span class="who"><b>${r.u.name}</b><span>${r.counts ? `${streak} · ${detail(r)}` : "…"}</span></span>
         <span class="bar" aria-hidden="true"><i style="width: ${width}%"></i></span>
         <span class="score">${r.counts ? r.score : "–"}</span>

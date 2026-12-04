@@ -150,7 +150,7 @@ const monthRows = (players, start, through) =>
   ranked(players.map(p => ({ name: p.name, n: total(p, start, through), days: activeDays(p, start, through) })), "n");
 const monthLines = rows => rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`);
 
-// The 1st of the month, in the morning: last month's champion, by contributions. (The site's 🏆 follows its Score by
+// The 1st of the month, in the morning: last month's champion, by contributions. (The site's months-won crown follows its Score by
 // setting, so with Points or Days picked it can name someone else.)
 export function monthResult(players, today) {
   const end = dayBefore(monthOf(today)), start = monthOf(end), name = show(end, { month: "long" });

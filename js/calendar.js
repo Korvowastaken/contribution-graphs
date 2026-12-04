@@ -127,7 +127,7 @@ function tab(u, side) {
   // With more players than the two on show, the name opens a menu of them all (menu.js)
   const who = side ? "Right player" : "Left player";
   const name = state.players.length > 2
-    ? `<span class="menu cal-menu" data-side="${side}">
+    ? `<span class="menu cal-menu" data-side="${side}" data-menu="pick-${side}">
         <button type="button" class="menu-btn cal-pick" aria-haspopup="listbox" aria-expanded="false" aria-label="${who}: ${u.name}"><span class="menu-current">${u.name}</span>${CARET}</button>
         <ul class="menu-list" role="listbox" aria-label="${who}" tabindex="-1" hidden>${state.players.map((p, i) =>
           `<li role="option" id="pick-${side}-${i}" data-value="${p.name}" aria-selected="${p === u}"><b>${p.name}</b></li>`).join("")}</ul>
@@ -223,9 +223,11 @@ function glideHeight(el, from) {
 // Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.
 // `changed` runs once the calendar shows something new, so the chart below can follow it.
 let changed = () => {};
+let queued = null; // a month asked for during a turn, gone to when it ends
 export function goToMonth(to) {
+  if (turning) { queued = to; return; }
   const from = state.monthsBack, dir = to < from ? 1 : -1;
-  if (turning || to === from || to < 0 || !canGoBack(to - 1)) return;
+  if (to === from || to < 0 || !canGoBack(to - 1)) return;
   const hadFocus = !!document.activeElement?.closest?.(".cal-nav"); // redrawing the page drops focus, so note it first
   turning = { from, to };
   drawCalendar();
@@ -239,6 +241,7 @@ export function goToMonth(to) {
       const navs = [...$("cal").querySelectorAll(".cal-nav")];
       (navs.find(b => +b.dataset.dir === dir && !b.disabled) || navs.find(b => !b.disabled))?.focus();
     }
+    if (queued !== null) { const next = queued; queued = null; goToMonth(next); }
   }, TURN_MS);
 }
 
@@ -269,7 +272,7 @@ export function initCalendar(onChange) {
   // Clicking a day selects it, clicking it again lets go; so does clicking anywhere else, or Esc. Turning the page,
   // changing the score or the players isn't letting go: the day is still selected when its month is back on show.
   document.addEventListener("click", e => {
-    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .menu")) select(null);
+    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .menu, .board-list button, .board-period")) select(null);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) select(null); });
   cal.addEventListener("click", e => {

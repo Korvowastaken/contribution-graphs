@@ -37,18 +37,20 @@ async function fetchYears(name) {
   return out;
 }
 
-// The player's past years, from what's kept, or null while they're still being asked for (or couldn't be)
-export const yearsOf = name => kept.get(name.toLowerCase()) ?? null;
+// The player's past years, from what's kept, or null while they're still being asked for (or couldn't be). What was
+// kept before the year turned doesn't have the year just over, so it's asked for again.
+const current = k => (kept.get(k)?.through === thisYear() ? kept.get(k).years : null);
+export const yearsOf = name => current(name.toLowerCase());
 
 // Makes sure everyone's past years are here or on the way; onLoaded runs when someone's arrive
 export function loadHistory(names, onLoaded) {
   for (const name of names) {
     const k = name.toLowerCase();
-    if (kept.has(k) || asking.has(k) || Date.now() - (failed.get(k) ?? 0) < 60e3) continue;
+    if (current(k) || asking.has(k) || Date.now() - (failed.get(k) ?? 0) < 60e3) continue;
     const stored = fromStore(name);
-    if (stored) { kept.set(k, stored); continue; }
+    if (stored) { kept.set(k, { through: thisYear(), years: stored }); continue; }
     asking.set(k, fetchYears(name)
-      .then(years => kept.set(k, years), () => failed.set(k, Date.now()))
+      .then(years => kept.set(k, { through: thisYear(), years }), () => failed.set(k, Date.now()))
       .then(() => { asking.delete(k); onLoaded(); }));
   }
 }

@@ -3,7 +3,8 @@
 // Home, End) move, Enter or Space picks, Esc or Tab closes.
 //
 // The markup: an element holding a .menu-btn (with a .menu-current inside showing the choice) and a .menu-list of
-// role="option" items, each with an id, a data-value and a <b> with its name.
+// role="option" items, each with an id, a data-value and a <b> with its name. A menu that's drawn again (new data
+// arriving, the page refreshing) has a data-menu name: if it was open, it opens again where it was.
 
 // The arrow on a menu's button
 export const CARET = '<svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -16,7 +17,7 @@ document.addEventListener("click", e => { if (opened && !opened.root.contains(e.
 export function initMenu(root, onPick) {
   const btn = root.querySelector(".menu-btn"), list = root.querySelector(".menu-list");
   const opts = [...list.querySelectorAll('[role="option"]')];
-  const self = { root };
+  const self = { root, key: root.dataset.menu, active: () => active };
   let active = 0;
 
   const mark = () => {
@@ -24,11 +25,11 @@ export function initMenu(root, onPick) {
     list.setAttribute("aria-activedescendant", opts[active].id);
     opts[active].scrollIntoView({ block: "nearest" });
   };
-  const open = () => {
+  const open = (at = null) => {
     opened?.close(false);
     list.hidden = false;
     btn.setAttribute("aria-expanded", "true");
-    active = Math.max(0, opts.findIndex(o => o.getAttribute("aria-selected") === "true"));
+    active = at ?? Math.max(0, opts.findIndex(o => o.getAttribute("aria-selected") === "true"));
     mark();
     list.focus();
     opened = self;
@@ -46,6 +47,8 @@ export function initMenu(root, onPick) {
   };
 
   btn.addEventListener("click", () => (list.hidden ? open() : self.close()));
+  // This menu drawn again in place of one that was open: open it again, on the same option
+  if (self.key && opened?.key === self.key && !opened.root.isConnected) open(Math.min(opened.active(), opts.length - 1));
   btn.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(); } });
   list.addEventListener("keydown", e => {
     const keys = {
