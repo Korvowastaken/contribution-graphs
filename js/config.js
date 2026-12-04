@@ -5,7 +5,7 @@ export const PLAYERS = ["korvowastaken", "SammyG02"];
 // colorblind vision included. Past five players, the calendar's left side is red and its right side blue.
 export const PALETTE = ["#e8524f", "#3fa2d4", "#d99a1a", "#2f9a5a", "#8b5ccc"];
 
-export const REFRESH_MS = 5 * 60 * 1000;
+export const REFRESH_MS = 2 * 60 * 1000;
 
 // Where the numbers come from: a player's public contribution calendar, the past year of it
 export const contributionsUrl = (name, y = "last") => `https://github-contributions-api.jogruber.de/v4/${name}?y=${y}`;

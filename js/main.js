@@ -1,5 +1,5 @@
 // Wires the page together: loads the data, draws the players bar, the calendar and this year's chart under it,
-// and refreshes every 5 minutes. Each part of the page lives in its own module; there's no build step, so the
+// and keeps them fresh: every couple of minutes while the page is on screen, and as soon as it's back on screen. Each part of the page lives in its own module; there's no build step, so the
 // browser loads these files as they are.
 import { REFRESH_MS, TELEGRAM_GROUP } from "./config.js";
 import { state, setMetric, setStreak } from "./state.js";
@@ -12,6 +12,7 @@ import { drawChart } from "./chart.js";
 import { drawBoard, initBoard } from "./board.js";
 import { THAW, THAW_DAYS } from "./streak.js";
 import { $, fmt, list, localToday } from "./util.js";
+import { isNewVersion } from "./version.js";
 
 // The chart follows the calendar: its shading marks the calendar's month, and its "Show in calendar" turns it
 const chart = () => drawChart(goToMonth);
@@ -20,7 +21,8 @@ function render() {
   const today = localToday();
   $("date").textContent = `${fmt(today, { weekday: "short" })} ${fmt(today)}`;
   $("who").textContent = list(state.players.map(u => u.name));
-  $("status").textContent = state.missing.length ? `Couldn't load ${list(state.missing)}.` : "";
+  $("status").textContent = [state.missing.length ? `Couldn't load ${list(state.missing)}.` : "",
+    state.stale.length ? `Couldn't update ${list(state.stale)} just now, so ${state.stale.length > 1 ? "theirs are" : "theirs is"} from earlier; trying again soon.` : ""].filter(Boolean).join(" ");
   drawPlayers();
   // A page turn in progress redraws when it finishes, with whatever data is newest then
   if (!isTurning()) drawCalendar();
@@ -28,8 +30,12 @@ function render() {
   drawBoard();
 }
 
+// One refresh at a time; `last` is when the newest data arrived
+let busy = false, last = 0;
 async function refresh() {
-  const result = await load();
+  if (busy) return;
+  busy = true;
+  const result = await load().finally(() => { busy = false; });
   if (result === "failed") {
     // With nothing on the page yet, say so where "Loading…" was and try again soon;
     // once something has loaded, a failed refresh just leaves it on show
@@ -39,8 +45,8 @@ async function refresh() {
     }
     return;
   }
-  if (result === "kept") return;
-  $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ", refreshes every 5 minutes.";
+  last = Date.now();
+  $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + `, refreshes every ${REFRESH_MS / 60e3} minutes.`;
   render();
 }
 
@@ -88,4 +94,20 @@ initCalendar(follow);
 initBoard(() => { if (!isTurning()) drawCalendar(); follow(); }, goToMonth);
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.data && chart(), 150); });
 refresh();
-setInterval(refresh, REFRESH_MS);
+
+// Fresh numbers every couple of minutes while the page is on screen (in a tab in the background it waits), and
+// straight away on coming back to it after a while
+setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (Date.now() - last > 30e3) refresh();
+  checkVersion();
+});
+
+// A new version of the page put live while it's open: offer a reload, rather than reload in the middle of something
+async function checkVersion() {
+  if ($("update").hidden && await isNewVersion()) $("update").hidden = false;
+}
+$("update-btn").addEventListener("click", () => location.reload());
+setTimeout(checkVersion, 5e3); // notes the files the page opened with
+setInterval(() => { if (!document.hidden) checkVersion(); }, 10 * 60e3);

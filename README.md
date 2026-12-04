@@ -151,7 +151,8 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `index.html` | The page's structure |
 | `css/style.css` | All the styling |
 | `js/config.js` | The page's players, their colors, how often to refresh, where the data comes from, new chats' time zone |
-| `js/main.js` | Wires everything together and refreshes every 5 minutes |
+| `js/main.js` | Wires everything together, and refreshes every 2 minutes and on coming back to the tab |
+| `js/version.js` | Notices a new version going live and offers a reload |
 | `js/data.js` | Fetches everyone's contributions |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
 | `js/stats.js` | Points, streaks and the three ways to keep score |
@@ -183,5 +184,6 @@ Each player's public contribution calendar (the green squares on a GitHub profil
 - Private work counts only for players who've turned on "Include private contributions" in their GitHub profile
   settings.
 - The data reaches back about a year, so the calendar goes back to the same month last year.
-- The service limits how often it can be asked. Each visitor makes one request per player every 5 minutes, which is
-  fine for a small group.
+- The service limits how often it can be asked. Each visitor makes one request per player every 2 minutes while the
+  page is on screen (none from a tab in the background), which is fine for a small group. The service also keeps its
+  own copy of each player's numbers for a while, so a new contribution can take some time to show.
