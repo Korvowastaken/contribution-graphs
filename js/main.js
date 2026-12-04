@@ -9,6 +9,7 @@ import { initPlayers, drawPlayers } from "./players.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning, goToMonth } from "./calendar.js";
 import { drawChart } from "./chart.js";
+import { drawBoard, initBoard } from "./board.js";
 import { THAW, THAW_DAYS } from "./streak.js";
 import { $, fmt, list, localToday } from "./util.js";
 
@@ -24,6 +25,7 @@ function render() {
   // A page turn in progress redraws when it finishes, with whatever data is newest then
   if (!isTurning()) drawCalendar();
   chart();
+  drawBoard();
 }
 
 async function refresh() {
@@ -54,6 +56,7 @@ initMenu($("metric"), m => {
   if (!state.data) return;
   if (!isTurning()) drawCalendar();
   chart();
+  drawBoard();
 });
 showMetric();
 
@@ -70,6 +73,7 @@ initMenu($("streak"), s => {
   setStreak(s);
   showStreakMode();
   if (state.data && !isTurning()) drawCalendar();
+  drawBoard();
 });
 showStreakMode();
 
@@ -78,7 +82,10 @@ if (TELEGRAM_GROUP) { $("group-link").href = TELEGRAM_GROUP; $("group-link").hid
 
 initPlayers();
 drawPlayers();
-initCalendar(chart);
+// The chart and the standings follow the calendar's month and its two players
+const follow = () => { chart(); drawBoard(); };
+initCalendar(follow);
+initBoard(() => { if (!isTurning()) drawCalendar(); follow(); }, goToMonth);
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.data && chart(), 150); });
 refresh();
 setInterval(refresh, REFRESH_MS);

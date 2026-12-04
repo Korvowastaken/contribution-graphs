@@ -6,7 +6,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 // for today for the first few hours, even if someone has contributed. This says when it arrives.
 import { githubDayStarts } from "./dates.js";
 import { ICONS } from "./icons.js";
-import { initMenu } from "./menu.js";
+import { initMenu, CARET } from "./menu.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -128,7 +128,7 @@ function tab(u, side) {
   const who = side ? "Right player" : "Left player";
   const name = state.players.length > 2
     ? `<span class="menu cal-menu" data-side="${side}">
-        <button type="button" class="menu-btn cal-pick" aria-haspopup="listbox" aria-expanded="false" aria-label="${who}: ${u.name}"><span class="menu-current">${u.name}</span><svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="menu-btn cal-pick" aria-haspopup="listbox" aria-expanded="false" aria-label="${who}: ${u.name}"><span class="menu-current">${u.name}</span>${CARET}</button>
         <ul class="menu-list" role="listbox" aria-label="${who}" tabindex="-1" hidden>${state.players.map((p, i) =>
           `<li role="option" id="pick-${side}-${i}" data-value="${p.name}" aria-selected="${p === u}"><b>${p.name}</b></li>`).join("")}</ul>
       </span>`

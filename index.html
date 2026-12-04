@@ -65,6 +65,18 @@
     <span class="key-scale" id="key-scale" aria-hidden="true"></span>
   </p>
 
+  <section class="board" id="board" aria-labelledby="board-title" hidden>
+    <div class="board-head">
+      <h2><span class="board-label">Standings</span> · <span id="board-title"></span> <span class="board-sub" id="board-sub"></span></h2>
+      <div class="board-period" id="board-period" role="group" aria-label="Rank over">
+        <button type="button" data-period="week" aria-pressed="false">Week</button>
+        <button type="button" data-period="month" aria-pressed="true">Month</button>
+        <button type="button" data-period="year" aria-pressed="false">Year</button>
+      </div>
+    </div>
+    <ol class="board-list" id="board-list"></ol>
+  </section>
+
   <section class="trend" aria-labelledby="trend-title">
     <div class="trend-head">
       <h2 id="trend-title">This year</h2>

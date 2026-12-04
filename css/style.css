@@ -254,6 +254,50 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .key-scale i { width: 12px; height: 12px; border-radius: 50%; }
 .key-scale .k0 { border: 1.5px solid rgba(85, 82, 75, 0.4); }
 
+/* The standings (board.js): everyone ranked, one line each. A fixed column for the names so the bars all start
+   together, the bar in the player's color against the leader, the score in the calendar's big numbers. The two on
+   the calendar wear their tab's tint. */
+.board { margin-top: 64px; }
+.board-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.board-head h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.14em; color: var(--ink-strong); }
+/* The month or year, a menu when ranking by month or year: part of the heading, so in its type, with the menus' underline */
+.board-pick { display: inline-flex; vertical-align: baseline; }
+.board-pick .menu-btn { min-height: 0; padding: 0 2px 3px; gap: 8px; font-style: inherit; font-weight: inherit; border-bottom-width: 1px; }
+.board-pick .menu-list { left: 0; right: auto; min-width: 240px; font-size: 13px; }
+.board-pick .menu-list li { padding: 9px 16px; }
+.board-sub { margin-left: 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: none; color: var(--ink); }
+.board-sub:empty { display: none; }
+.board-period { display: flex; gap: 16px; }
+.board-period button {
+  min-height: 36px; padding: 2px 2px; cursor: pointer;
+  font: inherit; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
+  background: none; border: 0; border-bottom: 2px solid transparent;
+}
+.board-period button:hover { color: var(--ink-strong); border-bottom-color: var(--rule); }
+.board-period button[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
+.board-period button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.board-list { margin: 0; padding: 0; list-style: none; }
+.board-list .row { border-bottom: 1px solid var(--rule); }
+.board-list .row button {
+  display: grid; grid-template-columns: 40px minmax(0, 15em) minmax(0, 1fr) 5.5em; align-items: center; gap: 0 20px;
+  width: 100%; padding: 14px 12px; cursor: pointer; text-align: left;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0;
+}
+.board-list .row.shown button { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.board-list .row button:hover { background: rgba(85, 82, 75, 0.08); }
+.board-list .row.shown button:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.board-list .row button:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: -2px; }
+.board-list .rank { font-size: 15px; font-style: normal; font-weight: 500; color: var(--faint); }
+.board-list .row:first-child .rank { color: var(--ink-strong); }
+.board-list .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.board-list .who b { font-size: 14px; font-style: normal; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+.board-list .who span { font-size: 11px; text-transform: none; letter-spacing: 0.05em; color: var(--ink); }
+.board-list .ice { color: var(--ice); }
+.board-list .bar { height: 10px; border-bottom: 1px solid var(--rule); }
+.board-list .bar i { display: block; height: 100%; background: var(--c); transition: width 300ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .board-list .bar i { transition: none; } }
+.board-list .score { font-size: 26px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; text-align: right; color: var(--ink-strong); }
+
 /* This year's chart, under the calendar */
 .trend { margin-top: 64px; }
 .trend-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
@@ -309,6 +353,10 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .tooltip { white-space: normal; font-size: 11px; letter-spacing: 0.06em; }
   .top .menu-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
   .cal-menu .menu-list { min-width: 170px; }
+  .board { margin-top: 48px; }
+  .board-list .row button { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 6px; }
+  .board-list .bar { grid-column: 2 / -1; grid-row: 2; }
+  .board-list .score { font-size: 20px; }
 }
 
 /* The narrowest phones: just enough tighter that a full 13-letter name like KORVOWASTAKEN fits on one line */

@@ -5,6 +5,9 @@
 // The markup: an element holding a .menu-btn (with a .menu-current inside showing the choice) and a .menu-list of
 // role="option" items, each with an id, a data-value and a <b> with its name.
 
+// The arrow on a menu's button
+export const CARET = '<svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 // The open one, if any: opening another, or a click anywhere outside it, closes it
 let opened = null;
 document.addEventListener("click", e => { if (opened && !opened.root.contains(e.target)) opened.close(false); });
