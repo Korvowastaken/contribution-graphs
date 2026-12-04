@@ -1,5 +1,5 @@
-import { PLAYERS, PALETTE } from "./config.js";
-import { USERS, USERNAME, state, duelPair } from "./state.js";
+import { PLAYERS, PALETTE, USERNAME, contributionsUrl } from "./config.js";
+import { USERS, state, duelPair } from "./state.js";
 import { $ } from "./util.js";
 
 // The players bar under the header: everyone in the group, a × to take someone out, and + Add player.
@@ -44,7 +44,7 @@ export function initPlayers() {
     say(`Checking ${name}…`);
     submit.disabled = true;
     try {
-      const r = await fetch(`https://github-contributions-api.jogruber.de/v4/${name}?y=last`);
+      const r = await fetch(contributionsUrl(name));
       if (r.status === 404) return say(`There's no GitHub user called ${name}.`, true);
       if (!r.ok) throw new Error(r.status);
     } catch (err) {

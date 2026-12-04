@@ -1,0 +1,3 @@
+# Kept off the deployed site: the tests and GitHub's workflows aren't part of the page
+test/
+.github/

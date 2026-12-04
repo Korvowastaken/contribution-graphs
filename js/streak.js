@@ -3,11 +3,9 @@
 // miss another day before then, or fall short, and it breaks as of the first miss. One freeze a week, Monday to
 // Sunday. Plain functions on dates, with nothing of the page in them, so the Telegram bot uses the very same rule.
 
-export const THAW = 20, THAW_DAYS = 2;
+import { shift, weekOf } from "./dates.js";
 
-// Dates are "YYYY-MM-DD"
-const shift = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-export const weekOf = d => shift(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+export const THAW = 20, THAW_DAYS = 2;
 
 // days: [[date, count]] oldest first, every day; today: the date the day isn't over on yet (an empty today is no miss).
 // Returns the streak now and the longest, the freeze still waiting to thaw if there is one ({ day, by, have, need }),

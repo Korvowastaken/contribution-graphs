@@ -27,8 +27,9 @@ if (!secret) {
 }
 
 const url = `${arg.replace(/\/+$/, "")}/api/telegram`;
-await call("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "edited_message"] });
-await call("setMyCommands", { commands: Object.entries(COMMANDS).map(([command, [description]]) => ({ command, description })) });
+// my_chat_member: the bot joining a chat (it says hello) or being taken out (it forgets the chat)
+await call("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "edited_message", "my_chat_member"] });
+await call("setMyCommands", { commands: Object.entries(COMMANDS).map(([command, [, description]]) => ({ command, description })) });
 const info = await call("getWebhookInfo");
 console.log(`@${(await me()).username} now answers at ${info.url}`);
 if (info.last_error_message) console.log(`Telegram's last error reaching it: ${info.last_error_message}`);

@@ -1,5 +1,6 @@
-# The Telegram bot's hourly run (bot/hourly.mjs). It only runs in a repo where the TELEGRAM_CHAT_ID variable and the
-# TELEGRAM_BOT_TOKEN secret are set (Settings > Secrets and variables > Actions); elsewhere the job is skipped.
+# The Telegram bot's hourly run (bot/hourly.mjs), for every chat that has players. It only runs in a repo where the
+# UPSTASH_REDIS_REST_URL variable and the TELEGRAM_BOT_TOKEN and UPSTASH_REDIS_REST_TOKEN secrets are set
+# (Settings > Secrets and variables > Actions); elsewhere the job is skipped.
 name: Telegram bot
 
 on:
@@ -12,6 +13,9 @@ on:
         type: choice
         options: [hourly, reminder, dayend, morning, week, month]
         default: hourly
+      chat:
+        description: Only this chat's ID (leave empty for every chat)
+        required: false
 
 permissions:
   contents: read
@@ -23,30 +27,21 @@ concurrency:
 
 jobs:
   run:
-    if: vars.TELEGRAM_CHAT_ID != ''
+    if: vars.UPSTASH_REDIS_REST_URL != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      # What the bot has already sent, kept between runs in the Actions cache. Each run saves a new copy and the
-      # next restores the latest.
-      - uses: actions/cache/restore@v4
-        with:
-          path: .bot-state.json
-          key: bot-state-${{ github.run_id }}
-          restore-keys: bot-state-
-      - run: node bot/hourly.mjs ${{ inputs.send && inputs.send != 'hourly' && format('--send {0}', inputs.send) || '' }}
+      - run: node bot/hourly.mjs $SEND $CHAT
         env:
+          SEND: ${{ inputs.send && inputs.send != 'hourly' && format('--send {0}', inputs.send) || '' }}
+          CHAT: ${{ inputs.chat && format('--chat {0}', inputs.chat) || '' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
-      - if: always() && hashFiles('.bot-state.json') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: .bot-state.json
-          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
+          UPSTASH_REDIS_REST_URL: ${{ vars.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
       # GitHub switches off scheduled workflows in a repo with no commits for 60 days. Re-enabling this one on every
       # run counts as activity, so the bot keeps going for as long as it's used.
       - name: Keep the schedule on

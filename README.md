@@ -45,6 +45,9 @@ Add a GitHub username there to add someone for everyone. Anyone can also try a d
 
 With more than two players, the names on the calendar tabs become drop-downs for choosing who faces whom.
 
+The Telegram bot keeps its own players for each chat, added there with `/iam` or `/addplayer` (see below), and `/site`
+links to the page with that chat's players.
+
 ## Running it
 
 It's plain HTML, CSS and JavaScript modules with no build step and nothing to install. Modules only load over HTTP,
@@ -55,9 +58,42 @@ so serve the folder rather than opening `index.html` as a file. Any static serve
 
 On Vercel it deploys as a static site as it is.
 
+The tests cover the streak rule, the bot's messages and its commands. Run them with `npm test` (Node 20 or later, still nothing to
+install). GitHub runs them on every pull request and on main.
+
 ## Telegram bot
 
-A bot keeps the group's Telegram chat in the game. Times are in the time zone set in `js/config.js`.
+A bot keeps Telegram chats in the game. It can be in any number of groups (or a private chat), and each one keeps its
+own players, its own time zone and its own scoreboards. Add the bot to a group, and everyone joins with
+`/iam <their GitHub username>`.
+
+### Commands
+
+Anyone in the chat can use any of these:
+
+| Command | Answer |
+| --- | --- |
+| `/iam <github>` | Join as that GitHub user. The bot pings you by your Telegram username |
+| `/addplayer <github> [@telegram]` | Add someone, with their Telegram username to ping them. For a player already in, it changes who to ping |
+| `/removeplayer <github>` | Take someone out |
+| `/players` | Who's playing in this chat, with a link to them on the calendar page |
+| `/timezone [zone]` | The chat's time zone, or change it, such as `/timezone Europe/Berlin`. New chats start on `TIME_ZONE` in `js/config.js` |
+| `/site` | The calendar page with this chat's players |
+| `/today` | Who has what in today |
+| `/week` | This week so far, Monday to today, and who leads |
+| `/month` | This month so far, with each player's active days |
+| `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
+| `/yesterday` | Yesterday's scoreboard |
+| `/lastweek` | How last week ended |
+| `/lastmonth` | Last month's champion |
+| `/help` | What the bot does |
+
+The bot checks that GitHub has the user before adding them. A chat can have up to 15 players (`MAX_PLAYERS` in
+[`bot/commands.mjs`](bot/commands.mjs)). When the bot is taken out of a group, it forgets that group.
+
+### What it posts
+
+In each chat with players, on that chat's clock:
 
 - **9am:** yesterday's scoreboard, the streaks going, and any streak that froze or ended. On Mondays, also who won
   last week (Monday to Sunday, as on the calendar), and on the 1st, last month's champion 🏆, by contributions.
@@ -73,49 +109,40 @@ the morning post says whose streak froze and by when it thaws, and the evening m
 would freeze a streak or end it, and how much a frozen one still needs. It only talks about streaks of 2 days
 or more. `/streaks` shows GitHub's streak beside it.
 
-It runs as a GitHub Actions job every hour ([`bot/hourly.mjs`](bot/hourly.mjs)), and remembers what it has sent in
-the Actions cache, so nothing goes out twice. To set it up:
+### Setting it up
+
+The bot has three parts. The commands run as a Vercel function, [`api/telegram.js`](api/telegram.js). The posts come
+from a GitHub Actions job that runs every hour, [`bot/hourly.mjs`](bot/hourly.mjs). Both keep each chat's players,
+time zone and record of what was posted in an [Upstash](https://upstash.com) Redis database
+([`bot/store.mjs`](bot/store.mjs)); its free plan is plenty.
 
 1. In Telegram, message [@BotFather](https://t.me/BotFather), send `/newbot` and keep the token it gives you.
-2. Add the bot to the group, then send `/start@<the bot's username>` there.
-3. Find the group's ID: `TELEGRAM_BOT_TOKEN=<token> node bot/hourly.mjs --chats` (a group's ID starts with `-`).
-4. In the GitHub repo, under Settings > Secrets and variables > Actions, add the repository secret
-   `TELEGRAM_BOT_TOKEN` and the repository variable `TELEGRAM_CHAT_ID`. Without them the job is skipped, so a copy of
-   the repo never sends anything.
-5. Try it from the Actions tab: **Telegram bot** > Run workflow runs the hourly job now (sending only what's due), or
-   sends the reminder, the day's end, the morning scoreboard, last week's result or last month's result right away.
-
-To show a **Telegram group** link beside the players, put the group's invite link in `TELEGRAM_GROUP` in
-`js/config.js`. To ping people in the reminder and the day's end rather than just name them, add their Telegram usernames to `TELEGRAM` in
-`js/config.js`. GitHub runs hourly jobs only on the default branch, sometimes a few minutes late. It would switch them off
-after 60 days without a commit, so each run tells GitHub the job is still in use.
-
-### Commands
-
-Anyone in the group can ask the bot:
-
-| Command | Answer |
-| --- | --- |
-| `/today` | Who has what in today |
-| `/week` | This week so far, Monday to today, and who leads |
-| `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
-| `/yesterday` | Yesterday's scoreboard |
-| `/month` | This month so far, with each player's active days |
-| `/lastweek` | How last week ended |
-| `/lastmonth` | Last month's champion |
-| `/help` | What the bot does |
-
-Answering needs a server, so these run as a Vercel function, [`api/telegram.js`](api/telegram.js), on a deployment
-of this repo. To set it up:
-
-1. Make a secret for the webhook: run `node bot/setup.mjs x` and it prints a fresh one.
-2. On the Vercel project, under Settings > Environment Variables, add `TELEGRAM_BOT_TOKEN` and
+2. Make the database: on the Vercel project, under Storage, create an **Upstash for Redis** database and connect it
+   to the project. That adds its `KV_REST_API_URL` and `KV_REST_API_TOKEN` to the project's environment variables.
+   (A database made on upstash.com works too, under the names `UPSTASH_REDIS_REST_URL` and
+   `UPSTASH_REDIS_REST_TOKEN`.)
+3. Make a secret for the webhook: run `node bot/setup.mjs x` and it prints a fresh one.
+4. On the Vercel project, under Settings > Environment Variables, add `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET`, then redeploy.
-3. Point the bot at it: `TELEGRAM_BOT_TOKEN=<token> TELEGRAM_WEBHOOK_SECRET=<secret> node bot/setup.mjs https://<the-site>.vercel.app`.
+5. Point the bot at it: `TELEGRAM_BOT_TOKEN=<token> TELEGRAM_WEBHOOK_SECRET=<secret> node bot/setup.mjs https://<the-site>.vercel.app`.
    That also fills in the command menu people see when they type `/`.
+6. For the hourly posts, in the GitHub repo under Settings > Secrets and variables > Actions, add the repository
+   variable `UPSTASH_REDIS_REST_URL` (the database's REST URL) and the repository secrets `UPSTASH_REDIS_REST_TOKEN`
+   (its REST token) and `TELEGRAM_BOT_TOKEN`. Without the variable the job is skipped, so a copy of the repo never
+   sends anything.
+7. Add the bot to a group. It says hello there, and people join with `/iam`.
 
-A deployment without those two variables doesn't answer anything. While the webhook is set, `--chats` can't list
-chats; `node bot/setup.mjs --off` takes it off.
+To try it, go to the Actions tab and choose **Telegram bot** > Run workflow. It runs the hourly job now, sending
+only what's due, or it sends the reminder, the day's end, the morning scoreboard, last week's result or last month's
+result right away, to every chat or to one chat's ID. GitHub runs hourly jobs only on the default branch, sometimes a
+few minutes late. It would switch them off after 60 days without a commit, so each run tells GitHub the job is still
+in use.
+
+A deployment without the bot's variables doesn't answer anything. `node bot/hourly.mjs --chats` lists the chats the
+bot has heard from lately, but only while the webhook is off (`node bot/setup.mjs --off`).
+
+To show a **Telegram group** link beside the players on the page, put the group's invite link in `TELEGRAM_GROUP` in
+`js/config.js`.
 
 ## How it's put together
 
@@ -123,23 +150,26 @@ chats; `node bot/setup.mjs --off` takes it off.
 | --- | --- |
 | `index.html` | The page's structure |
 | `css/style.css` | All the styling |
-| `js/config.js` | The players, their colors, how often to refresh, the bot's time zone |
+| `js/config.js` | The page's players, their colors, how often to refresh, where the data comes from, new chats' time zone |
 | `js/main.js` | Wires everything together and refreshes every 5 minutes |
 | `js/data.js` | Fetches everyone's contributions |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
 | `js/stats.js` | Points, streaks and the three ways to keep score |
 | `js/streak.js` | The streak with freezes, shared with the Telegram bot |
+| `js/dates.js` | Date helpers (weeks, when GitHub's day starts), shared with the Telegram bot |
 | `js/calendar.js` | The calendar, its tabs and the page turn |
 | `js/chart.js` | This year's chart |
 | `js/players.js` | The players bar and + Add player |
 | `js/metric-menu.js` | The Score by drop-down |
 | `bot/game.mjs` | The Telegram bot's numbers and messages |
 | `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
-| `bot/commands.mjs` | The bot's answers to /today, /week and the rest |
+| `bot/commands.mjs` | The bot's answers to /iam, /addplayer, /today and the rest |
+| `bot/store.mjs` | Each chat's players, time zone and what the bot has posted there, in the database |
 | `bot/setup.mjs` | Points the bot at the deployed site, once |
 | `bot/telegram.mjs` | Talking to Telegram |
 | `api/telegram.js` | The Vercel function Telegram sends messages to |
-| `package.json` | Only says the JavaScript is modules, for Node and Vercel; there's nothing to install |
+| `test/` | Tests for the streak rule and the bot's messages and commands, run with `npm test` |
+| `package.json` | Says the JavaScript is modules, for Node and Vercel, and how to run the tests; there's nothing to install |
 
 ## Where the numbers come from
 

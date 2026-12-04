@@ -1,10 +1,11 @@
+import { contributionsUrl } from "./config.js";
 import { USERS, state } from "./state.js";
 
 // Fetches everyone's past year of contributions into state.data.
 // Returns "loaded", "kept" (a refresh came back incomplete, so the last full set stays) or "failed" (nothing came back).
 export async function load() {
   const results = await Promise.allSettled(USERS.map(u =>
-    fetch(`https://github-contributions-api.jogruber.de/v4/${u.name}?y=last`, { cache: "no-store" })
+    fetch(contributionsUrl(u.name), { cache: "no-store" })
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
   const ok = results.map(r => r.status === "fulfilled");
   if (!ok.some(Boolean)) return "failed";
