@@ -20,43 +20,32 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 36px; }
 
-/* Streak: With freezes / GitHub, two words with the one in use underlined like Score by's button */
-.streak-mode { display: flex; align-items: center; gap: 10px; }
-.streak-mode #streak-label { margin-right: 2px; }
-.mode-btn {
-  min-height: 44px; padding: 4px 2px; cursor: pointer;
-  font: inherit; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
-  background: none; border: 0; border-bottom: 2px solid transparent;
-}
-.mode-btn:hover { color: var(--ink-strong); border-bottom-color: var(--rule); }
-.mode-btn[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
-.mode-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.mode-sep { color: var(--faint); }
-
-/* Score by: a button that opens a card listing Contributions / Points / Days, in the same paper-and-ink as the rest */
-.metric { position: relative; display: flex; align-items: center; gap: 12px; }
-.metric-btn {
+/* The dropdowns (menu.js): Streak and Score by here, and the player on a calendar tab. A button with its choice
+   underlined that opens a card of the choices, in the same paper-and-ink as the rest. */
+.menu { position: relative; display: flex; align-items: center; gap: 12px; }
+.menu-btn {
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 2px; cursor: pointer;
   font: inherit; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--ink-strong);
   background: none; border: 0; border-bottom: 2px solid var(--ink-strong);
 }
-.metric-btn .caret { flex: none; transition: transform 150ms; }
-.metric-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
-.metric-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.metric-list {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 10; min-width: 360px; margin: 0; padding: 6px 0; list-style: none;
+.menu-btn .caret { flex: none; transition: transform 150ms; }
+.menu-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.menu-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.menu-list {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 10; min-width: 340px; max-height: 320px; overflow-y: auto;
+  margin: 0; padding: 6px 0; list-style: none;
   background: var(--paper); border: 2px solid var(--ink-strong); box-shadow: 4px 4px 0 rgba(70, 67, 61, 0.25); outline: none;
-  animation: metric-drop 140ms ease-out;
+  animation: menu-drop 140ms ease-out;
 }
-@keyframes metric-drop { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .metric-list { animation: none; } .metric-btn .caret { transition: none; } }
-.metric-list li { display: grid; grid-template-columns: 16px 1fr; gap: 2px 10px; align-items: baseline; padding: 10px 16px; cursor: pointer; }
-.metric-list li::before { content: ""; grid-row: 1; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); justify-self: center; }
-.metric-list li[aria-selected="true"]::before { background: var(--ink-strong); border-color: var(--ink-strong); }
-.metric-list li b { grid-column: 2; font-style: normal; font-weight: 600; color: var(--ink-strong); }
-.metric-list li span { grid-column: 2; font-size: 11px; text-transform: none; letter-spacing: 0.05em; color: var(--ink); }
-.metric-list li.active { background: rgba(85, 82, 75, 0.1); }
-.metric-list:focus-visible li.active { box-shadow: inset 3px 0 0 var(--ink-strong); }
+@keyframes menu-drop { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .menu-list { animation: none; } .menu-btn .caret { transition: none; } }
+.menu-list li { display: grid; grid-template-columns: 16px 1fr; gap: 2px 10px; align-items: baseline; padding: 10px 16px; cursor: pointer; }
+.menu-list li::before { content: ""; grid-row: 1; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); justify-self: center; }
+.menu-list li[aria-selected="true"]::before { background: var(--ink-strong); border-color: var(--ink-strong); }
+.menu-list li b { grid-column: 2; font-style: normal; font-weight: 600; color: var(--ink-strong); }
+.menu-list li span { grid-column: 2; font-size: 11px; text-transform: none; letter-spacing: 0.05em; color: var(--ink); }
+.menu-list li.active { background: rgba(85, 82, 75, 0.1); }
+.menu-list:focus-visible li.active { box-shadow: inset 3px 0 0 var(--ink-strong); }
 .metric-note { margin: 2px 0 0; font-size: 12px; color: var(--ink-strong); text-transform: none; letter-spacing: 0.06em; max-width: 72em; }
 .status { margin: 6px 0 0; min-height: 1.5em; font-size: 12px; color: var(--faint); }
 
@@ -128,26 +117,32 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-tab::after { right: 22%; }
 .cal-tab .line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
 .cal-name { font-size: 14px; font-style: normal; font-weight: 600; color: var(--ink-strong); word-break: break-all; }
-.cal-pick {
-  font: inherit; font-size: 14px; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit;
-  color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--ink); padding: 0 2px; max-width: 100%; cursor: pointer;
-}
-.cal-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* The player on a tab, when there are more to pick from: the same dropdown, sized to the tab. The card opens under
+   the name, toward the middle of the page. */
+.cal-menu { display: inline-flex; min-width: 0; }
+.cal-pick { min-height: 32px; padding: 2px 2px; gap: 8px; font-size: 14px; border-bottom-width: 1px; border-bottom-color: var(--ink); }
+.cal-pick .menu-current { word-break: break-all; text-align: left; }
+.cal-menu .menu-list { min-width: 220px; max-width: calc(100vw - 24px); font-size: 13px; }
+.cal-menu[data-side="0"] .menu-list { left: 0; right: auto; }
+.cal-menu .menu-list li { padding: 9px 16px; }
 .cal-streak { font-size: 13px; font-style: normal; font-weight: 600; color: var(--ink-strong); white-space: nowrap; }
 .cal-streak.risk { color: var(--risk); }
 .cal-streak.frozen { color: var(--ice); }
 .cal-today { font-size: 12px; font-weight: 500; color: var(--ink-strong); }
-/* Badges at the end of a tab's second line: 🔥 a 30-day streak, ⚡ a 50-contribution day, 🏆 months won */
-.cal-badges { display: inline-flex; gap: 6px; font-style: normal; white-space: nowrap; cursor: default; }
-.badge { font-size: 13px; line-height: 1; letter-spacing: 0; }
-.badge small { font-size: 10px; font-weight: 600; margin-left: 1px; color: var(--ink-strong); }
+/* The line icons (icons.js): drawn in the color of the text they sit in */
+.ico { width: 1em; height: 1em; vertical-align: -0.125em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Badges at the end of a tab's second line: a 30-day streak, a 50-contribution day, months won. Quieter than the
+   writing beside them. */
+.cal-badges { display: inline-flex; gap: 7px; font-style: normal; white-space: nowrap; cursor: default; }
+.badge { display: inline-flex; align-items: center; font-size: 12px; line-height: 1; letter-spacing: 0; color: var(--ink); }
+.badge small { font-size: 10px; font-weight: 600; margin-left: 2px; color: var(--ink); }
 .cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 11px; text-align: center; color: var(--ink); }
 .cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12px; }
 .cal-score b { font-size: 30px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; white-space: nowrap; color: var(--ink-strong); }
 .cal-score b.long { font-size: 22px; }
 .cal-score span { font-size: 11px; line-height: 1.3; color: var(--ink); text-align: center; }
 .cal-score .unit-short { display: none; }
-/* A finished month's champion: the score underlined in their color, and a 🏆 */
+/* A finished month's champion: the score underlined in their color, and a crown */
 /* drawn as an underline so it takes no room: a finished month is exactly as tall as the current one */
 .cal-score.has-champ b { text-decoration: underline 3px; text-underline-offset: 7px; text-decoration-skip-ink: none; }
 .cal-score .champ { font-style: normal; font-weight: 600; color: var(--ink-strong); cursor: default; }
@@ -259,6 +254,50 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .key-scale i { width: 12px; height: 12px; border-radius: 50%; }
 .key-scale .k0 { border: 1.5px solid rgba(85, 82, 75, 0.4); }
 
+/* The standings (board.js): everyone ranked, one line each. A fixed column for the names so the bars all start
+   together, the bar in the player's color against the leader, the score in the calendar's big numbers. The two on
+   the calendar wear their tab's tint. */
+.board { margin-top: 64px; }
+.board-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.board-head h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.14em; color: var(--ink-strong); }
+/* The month or year, a menu when ranking by month or year: part of the heading, so in its type, with the menus' underline */
+.board-pick { display: inline-flex; vertical-align: baseline; }
+.board-pick .menu-btn { min-height: 0; padding: 0 2px 3px; gap: 8px; font-style: inherit; font-weight: inherit; border-bottom-width: 1px; }
+.board-pick .menu-list { left: 0; right: auto; min-width: 240px; font-size: 13px; }
+.board-pick .menu-list li { padding: 9px 16px; }
+.board-sub { margin-left: 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: none; color: var(--ink); }
+.board-sub:empty { display: none; }
+.board-period { display: flex; gap: 16px; }
+.board-period button {
+  min-height: 36px; padding: 2px 2px; cursor: pointer;
+  font: inherit; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--faint);
+  background: none; border: 0; border-bottom: 2px solid transparent;
+}
+.board-period button:hover { color: var(--ink-strong); border-bottom-color: var(--rule); }
+.board-period button[aria-pressed="true"] { color: var(--ink-strong); border-bottom-color: var(--ink-strong); }
+.board-period button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.board-list { margin: 0; padding: 0; list-style: none; }
+.board-list .row { border-bottom: 1px solid var(--rule); }
+.board-list .row button {
+  display: grid; grid-template-columns: 40px minmax(0, 15em) minmax(0, 1fr) 5.5em; align-items: center; gap: 0 20px;
+  width: 100%; padding: 14px 12px; cursor: pointer; text-align: left;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0;
+}
+.board-list .row.shown button { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.board-list .row button:hover { background: rgba(85, 82, 75, 0.08); }
+.board-list .row.shown button:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.board-list .row button:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: -2px; }
+.board-list .rank { font-size: 15px; font-style: normal; font-weight: 500; color: var(--faint); }
+.board-list .row:first-child .rank { color: var(--ink-strong); }
+.board-list .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.board-list .who b { font-size: 14px; font-style: normal; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+.board-list .who span { font-size: 11px; text-transform: none; letter-spacing: 0.05em; color: var(--ink); }
+.board-list .ice { color: var(--ice); }
+.board-list .bar { height: 10px; border-bottom: 1px solid var(--rule); }
+.board-list .bar i { display: block; height: 100%; background: var(--c); transition: width 300ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .board-list .bar i { transition: none; } }
+.board-list .score { font-size: 26px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; text-align: right; color: var(--ink-strong); }
+
 /* This year's chart, under the calendar */
 .trend { margin-top: 64px; }
 .trend-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 24px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
@@ -312,7 +351,12 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-name, .cal-pick { font-size: 11px; letter-spacing: 0.06em; }
   .cal-streak { font-size: 11px; letter-spacing: 0.06em; white-space: normal; }
   .tooltip { white-space: normal; font-size: 11px; letter-spacing: 0.06em; }
-  .metric-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
+  .top .menu-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
+  .cal-menu .menu-list { min-width: 170px; }
+  .board { margin-top: 48px; }
+  .board-list .row button { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 6px; }
+  .board-list .bar { grid-column: 2 / -1; grid-row: 2; }
+  .board-list .score { font-size: 20px; }
 }
 
 /* The narrowest phones: just enough tighter that a full 13-letter name like KORVOWASTAKEN fits on one line */

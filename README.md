@@ -160,7 +160,10 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `js/calendar.js` | The calendar, its tabs and the page turn |
 | `js/chart.js` | This year's chart |
 | `js/players.js` | The players bar and + Add player |
-| `js/metric-menu.js` | The Score by drop-down |
+| `js/menu.js` | The drop-downs: Streak, Score by and each tab's player |
+| `js/icons.js` | The badges' line icons |
+| `js/board.js` | The standings: everyone ranked by week, month or year |
+| `js/history.js` | Past years for the standings, loaded when asked for and kept in the browser |
 | `bot/game.mjs` | The Telegram bot's numbers and messages |
 | `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
 | `bot/commands.mjs` | The bot's answers to /iam, /addplayer, /today and the rest |

@@ -3,11 +3,13 @@
 // browser loads these files as they are.
 import { REFRESH_MS, TELEGRAM_GROUP } from "./config.js";
 import { state, setMetric, setStreak } from "./state.js";
-import { initMetricMenu, showMetric } from "./metric-menu.js";
+import { initMenu, showChoice } from "./menu.js";
+import { METRICS } from "./stats.js";
 import { initPlayers, drawPlayers } from "./players.js";
 import { load } from "./data.js";
 import { drawCalendar, initCalendar, isTurning, goToMonth } from "./calendar.js";
 import { drawChart } from "./chart.js";
+import { drawBoard, initBoard } from "./board.js";
 import { THAW, THAW_DAYS } from "./streak.js";
 import { $, fmt, list, localToday } from "./util.js";
 
@@ -23,6 +25,7 @@ function render() {
   // A page turn in progress redraws when it finishes, with whatever data is newest then
   if (!isTurning()) drawCalendar();
   chart();
+  drawBoard();
 }
 
 async function refresh() {
@@ -41,31 +44,37 @@ async function refresh() {
   render();
 }
 
-// Score by: Contributions / Points / Days, picked from the menu at the top right
-initMetricMenu(m => {
+// Score by: Contributions / Points / Days, picked from the menu at the top right, with a line under the header
+// saying how it works
+function showMetric() {
+  showChoice($("metric"), state.metric);
+  $("metric-note").textContent = METRICS[state.metric].note;
+}
+initMenu($("metric"), m => {
   setMetric(m);
   showMetric();
   if (!state.data) return;
   if (!isTurning()) drawCalendar();
   chart();
+  drawBoard();
 });
 showMetric();
 
-// Streak: With freezes / GitHub, next to Score by
+// Streak: With freezes / GitHub, picked from the menu next to Score by
 const STREAK_NOTES = {
   freezes: `Streaks with freezes: miss a day and the streak freezes instead of breaking. Thaw it with ${THAW} contributions over the next ${THAW_DAYS} days. One freeze a week.`,
   github: "Streaks as GitHub counts them: days in a row, and one missed day breaks it.",
 };
 function showStreakMode() {
-  document.querySelectorAll(".mode-btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.streak === state.streak));
+  showChoice($("streak"), state.streak);
   $("streak-note").textContent = STREAK_NOTES[state.streak];
 }
-document.querySelectorAll(".mode-btn").forEach(b => b.addEventListener("click", () => {
-  if (b.dataset.streak === state.streak) return;
-  setStreak(b.dataset.streak);
+initMenu($("streak"), s => {
+  setStreak(s);
   showStreakMode();
   if (state.data && !isTurning()) drawCalendar();
-}));
+  drawBoard();
+});
 showStreakMode();
 
 // The group chat, when its invite link is set in config.js
@@ -73,7 +82,10 @@ if (TELEGRAM_GROUP) { $("group-link").href = TELEGRAM_GROUP; $("group-link").hid
 
 initPlayers();
 drawPlayers();
-initCalendar(chart);
+// The chart and the standings follow the calendar's month and its two players
+const follow = () => { chart(); drawBoard(); };
+initCalendar(follow);
+initBoard(() => { if (!isTurning()) drawCalendar(); follow(); }, goToMonth);
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.data && chart(), 150); });
 refresh();
 setInterval(refresh, REFRESH_MS);

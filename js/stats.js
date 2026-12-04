@@ -45,9 +45,9 @@ export const BADGE_STREAK = 30, BADGE_DAY = 50;
 export function badges(s) {
   const out = [], { data } = state, score = METRICS[state.metric].of;
   const { longest } = streaks(s);
-  if (longest >= BADGE_STREAK) out.push({ icon: "🔥", title: `A ${longest}-day streak this past year` });
+  if (longest >= BADGE_STREAK) out.push({ icon: "streak", title: `A ${longest}-day streak this past year` });
   const best = data.reduce((m, r) => (r.counts[s] > m.counts[s] ? r : m), data[0]);
-  if (best.counts[s] >= BADGE_DAY) out.push({ icon: "⚡", title: `${best.counts[s]} contributions in one day, ${fmt(best.date, { month: "short", day: "numeric" })}` });
+  if (best.counts[s] >= BADGE_DAY) out.push({ icon: "day", title: `${best.counts[s]} contributions in one day, ${fmt(best.date, { month: "short", day: "numeric" })}` });
   // Winning a month takes a rival: with only one player loaded there's nobody to beat (the same as champion() in
   // calendar.js, which crowns nobody then either)
   if (state.players.length < 2) return out;
@@ -61,6 +61,6 @@ export function badges(s) {
   }
   const won = [...months].filter(([, t]) => { const top = Math.max(...t); return top > 0 && t[s] === top && t.filter(v => v === top).length === 1; })
     .map(([m]) => fmt(m + "-01", { month: "short" }));
-  if (won.length) out.push({ icon: "🏆", n: won.length, title: `Won ${won.length === 1 ? "a month" : won.length + " months"}: ${won.join(", ")}` });
+  if (won.length) out.push({ icon: "month", n: won.length, title: `Won ${won.length === 1 ? "a month" : won.length + " months"}: ${won.join(", ")}` });
   return out;
 }

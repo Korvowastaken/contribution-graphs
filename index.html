@@ -15,21 +15,25 @@
   <header class="top">
     <h1>Contribution calendar · <span id="date"></span></h1>
     <div class="controls">
-    <div class="streak-mode" role="group" aria-labelledby="streak-label">
+    <div class="menu" id="streak">
       <span id="streak-label">Streak</span>
-      <button type="button" class="mode-btn" data-streak="freezes" aria-pressed="true">With freezes</button>
-      <span class="mode-sep" aria-hidden="true">/</span>
-      <button type="button" class="mode-btn" data-streak="github" aria-pressed="false">GitHub</button>
-    </div>
-    <div class="metric" id="metric">
-      <span id="metric-label">Score by</span>
-      <button type="button" class="metric-btn" id="metric-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="metric-label metric-btn">
-        <span id="metric-current">Contributions</span><svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <button type="button" class="menu-btn" id="streak-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="streak-label streak-btn">
+        <span class="menu-current">With freezes</span><svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <ul class="metric-list" id="metric-list" role="listbox" aria-labelledby="metric-label" tabindex="-1" hidden>
-        <li role="option" id="metric-contributions" data-metric="contributions"><b>Contributions</b><span>Everything GitHub counts, as it is</span></li>
-        <li role="option" id="metric-points" data-metric="points"><b>Points</b><span>1 to 4 a day, so steady beats a spike</span></li>
-        <li role="option" id="metric-days" data-metric="days"><b>Days</b><span>Days with at least one contribution</span></li>
+      <ul class="menu-list" role="listbox" aria-labelledby="streak-label" tabindex="-1" hidden>
+        <li role="option" id="streak-freezes" data-value="freezes"><b>With freezes</b><span>A missed day freezes it instead of breaking it</span></li>
+        <li role="option" id="streak-github" data-value="github"><b>GitHub</b><span>Days in a row; one missed day breaks it</span></li>
+      </ul>
+    </div>
+    <div class="menu" id="metric">
+      <span id="metric-label">Score by</span>
+      <button type="button" class="menu-btn" id="metric-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="metric-label metric-btn">
+        <span class="menu-current">Contributions</span><svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <ul class="menu-list" role="listbox" aria-labelledby="metric-label" tabindex="-1" hidden>
+        <li role="option" id="metric-contributions" data-value="contributions"><b>Contributions</b><span>Everything GitHub counts, as it is</span></li>
+        <li role="option" id="metric-points" data-value="points"><b>Points</b><span>1 to 4 a day, so steady beats a spike</span></li>
+        <li role="option" id="metric-days" data-value="days"><b>Days</b><span>Days with at least one contribution</span></li>
       </ul>
     </div>
     </div>
@@ -61,6 +65,18 @@
     <span class="key-scale" id="key-scale" aria-hidden="true"></span>
   </p>
 
+  <section class="board" id="board" aria-labelledby="board-title" hidden>
+    <div class="board-head">
+      <h2><span class="board-label">Standings</span> · <span id="board-title"></span> <span class="board-sub" id="board-sub"></span></h2>
+      <div class="board-period" id="board-period" role="group" aria-label="Rank over">
+        <button type="button" data-period="week" aria-pressed="false">Week</button>
+        <button type="button" data-period="month" aria-pressed="true">Month</button>
+        <button type="button" data-period="year" aria-pressed="false">Year</button>
+      </div>
+    </div>
+    <ol class="board-list" id="board-list"></ol>
+  </section>
+
   <section class="trend" aria-labelledby="trend-title">
     <div class="trend-head">
       <h2 id="trend-title">This year</h2>
@@ -72,7 +88,7 @@
     </div>
   </section>
 
-  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. Streaks are kept the way picked at the top, with freezes or as GitHub counts them; either way, today doesn't break one until it's over. Badges on the tabs: 🔥 a streak of 30 days or more, ⚡ a day of 50 or more contributions, 🏆 months won, all over the past year. <span id="stamp"></span></p>
+  <p class="sources"><b>Sources:</b> public GitHub contribution calendars of <span id="who"></span>, via github-contributions-api.jogruber.de. Each circle is a day, shaded by how much was done: 1, 2 to 4, 5 to 9, or 10 or more contributions. Streaks are kept the way picked at the top, with freezes or as GitHub counts them; either way, today doesn't break one until it's over. Badges on the tabs: <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.8c.5 2.4 3.9 3.7 3.9 7.4a3.9 3.9 0 0 1-7.8 0c0-1.7.9-2.8 1.8-3.5.1 1.3.7 2.1 1.5 2.4C7.1 6 7.3 3.8 8 1.8Z"/></svg> a streak of 30 days or more, <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M9.2 1.6 3.6 9h4.2l-1 5.4L12.4 7H8.2l1-5.4Z"/></svg> a day of 50 or more contributions, <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 5.2 5.4 8.4 8 3.6l2.6 4.8 2.8-3.2-1.1 6.8H3.7L2.6 5.2Z"/><path d="M3.9 13.6h8.2"/></svg> months won, all over the past year. <span id="stamp"></span></p>
 </main>
 
 <script type="module" src="js/main.js"></script>

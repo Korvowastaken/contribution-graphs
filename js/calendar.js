@@ -5,6 +5,8 @@ import { $, fmt, iso, localToday } from "./util.js";
 // GitHub's public graph, the one the data comes from, starts each day at midnight UTC, so east of UTC there's no data
 // for today for the first few hours, even if someone has contributed. This says when it arrives.
 import { githubDayStarts } from "./dates.js";
+import { ICONS } from "./icons.js";
+import { initMenu, CARET } from "./menu.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -35,7 +37,7 @@ function page(back, sides) {
   const colors = sides.map((u, side) => u && colorOf(u, side));
   // With freezes, the days that froze a streak, and what became of each (see streak.js)
   const ice = sides.map((u, side) => (u && state.streak === "freezes" ? streaks(idx[side]) : null));
-  const ICE = { frozen: s => `frozen ❄ ${s.frozen.have}/${s.frozen.need}`, thawed: () => "froze ❄ · thawed", melted: () => "froze ❄ · broke" };
+  const ICE = { frozen: s => `frozen, ${s.frozen.have} of ${s.frozen.need} to thaw`, thawed: () => "froze · thawed", melted: () => "froze · broke" };
   const pts = [0, 0], contrib = [0, 0], active = [0, 0];
   const dayRows = [[], []], weeks = [];
 
@@ -86,7 +88,7 @@ function page(back, sides) {
 }
 
 // The champion of a month that's over: the one top score of all the players (not just the two on show), kept the
-// way picked at the top right. The same rule as the 🏆 badges (see badges in stats.js): whole months only, so none for
+// way picked at the top right. The same rule as the months-won badges (see badges in stats.js): whole months only, so none for
 // the current month or for one the data starts partway through, none for a tie, and none without a rival. The bot's
 // month result always counts contributions, so with Points or Days picked here the two can name different champions.
 function champion(back) {
@@ -118,13 +120,18 @@ function tab(u, side) {
   const late = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
   // With freezes, a miss tonight only freezes the streak while this week's freeze is still there; otherwise it's at risk
   const risk = late && !canFreeze, freezing = late && canFreeze;
-  const flag = risk ? " at risk" : frozen ? " ❄" : freezing ? " · freezes tonight" : "";
+  const flag = risk ? " at risk" : frozen ? ` <span title="Frozen">${ICONS.frozen}</span>` : freezing ? " · freezes tonight" : "";
   const line = !row ? `GitHub shows today from ${githubDayStarts()}`
     : frozen ? `Frozen: ${frozen.have} of ${frozen.need} to thaw, by ${fmt(frozen.by, { weekday: "short" })}`
     : today ? `${plural(today, "contribution")} today` : "Nothing yet today";
+  // With more players than the two on show, the name opens a menu of them all (menu.js)
+  const who = side ? "Right player" : "Left player";
   const name = state.players.length > 2
-    ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
-        `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
+    ? `<span class="menu cal-menu" data-side="${side}" data-menu="pick-${side}">
+        <button type="button" class="menu-btn cal-pick" aria-haspopup="listbox" aria-expanded="false" aria-label="${who}: ${u.name}"><span class="menu-current">${u.name}</span>${CARET}</button>
+        <ul class="menu-list" role="listbox" aria-label="${who}" tabindex="-1" hidden>${state.players.map((p, i) =>
+          `<li role="option" id="pick-${side}-${i}" data-value="${p.name}" aria-selected="${p === u}"><b>${p.name}</b></li>`).join("")}</ul>
+      </span>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
       <span class="line">${name}<span class="cal-streak${risk ? " risk" : frozen || freezing ? " frozen" : ""}">streak ${current}${flag}</span></span>
@@ -136,7 +143,7 @@ function tab(u, side) {
 function badgeRow(s) {
   const list = badges(s);
   return list.length ? `<span class="cal-badges">${list.map(b =>
-    `<span class="badge" title="${b.title}" aria-label="${b.title}">${b.icon}${b.n > 1 ? `<small>${b.n}</small>` : ""}</span>`).join("")}</span>` : "";
+    `<span class="badge" title="${b.title}" aria-label="${b.title}">${ICONS[b.icon]}${b.n > 1 ? `<small>${b.n}</small>` : ""}</span>`).join("")}</span>` : "";
 }
 
 // The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
@@ -160,7 +167,7 @@ export function drawCalendar() {
   const sidePages = s => pages.map(p =>
     `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 2 / span ${p.rows + 1}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
-  // A month that's over has a champion: the score underlined in their color like a won week, and a 🏆 (their name
+  // A month that's over has a champion: the score underlined in their color like a won week, and a crown (their name
   // shows on hover and is read out, without taking a line that would make finished months taller)
   const champ = champion(shown.back);
   // In the champion's color when they're one of the two on show; otherwise a plain ink underline, since past five
@@ -168,7 +175,7 @@ export function drawCalendar() {
   const side = champ ? sides.indexOf(champ) : -1;
   const won = champ ? ` style="text-decoration-color: ${side >= 0 ? colorOf(champ, side) : "var(--ink-strong)"}"` : "";
   const label = !champ ? `<span>${shown.short}</span>`
-    : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} 🏆</span>`;
+    : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} ${ICONS.month}</span>`;
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
@@ -183,6 +190,13 @@ export function drawCalendar() {
       ${sidePages(1)}
     </div>`;
   glideHeight($("cal").querySelector(".cal-sheet"), before);
+  // Picking a player for a side (picking the one on the other side swaps them over)
+  $("cal").querySelectorAll(".cal-menu").forEach(m => initMenu(m, name => {
+    setDuel(+m.dataset.side, name);
+    drawCalendar();
+    changed();
+    $("cal").querySelector(`.cal-menu[data-side="${m.dataset.side}"] .menu-btn`)?.focus();
+  }));
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 
   // The key under the calendar: each step half the left player's color and half the right's, as bright as the days
@@ -209,9 +223,11 @@ function glideHeight(el, from) {
 // Turns to any month (in months back from the current one) with the page-turn: by the arrows, or from the chart.
 // `changed` runs once the calendar shows something new, so the chart below can follow it.
 let changed = () => {};
+let queued = null; // a month asked for during a turn, gone to when it ends
 export function goToMonth(to) {
+  if (turning) { queued = to; return; }
   const from = state.monthsBack, dir = to < from ? 1 : -1;
-  if (turning || to === from || to < 0 || !canGoBack(to - 1)) return;
+  if (to === from || to < 0 || !canGoBack(to - 1)) return;
   const hadFocus = !!document.activeElement?.closest?.(".cal-nav"); // redrawing the page drops focus, so note it first
   turning = { from, to };
   drawCalendar();
@@ -225,6 +241,7 @@ export function goToMonth(to) {
       const navs = [...$("cal").querySelectorAll(".cal-nav")];
       (navs.find(b => +b.dataset.dir === dir && !b.disabled) || navs.find(b => !b.disabled))?.focus();
     }
+    if (queued !== null) { const next = queued; queued = null; goToMonth(next); }
   }, TURN_MS);
 }
 
@@ -255,7 +272,7 @@ export function initCalendar(onChange) {
   // Clicking a day selects it, clicking it again lets go; so does clicking anywhere else, or Esc. Turning the page,
   // changing the score or the players isn't letting go: the day is still selected when its month is back on show.
   document.addEventListener("click", e => {
-    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .metric button, .cal-pick")) select(null);
+    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .menu, .board-list button, .board-period")) select(null);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) select(null); });
   cal.addEventListener("click", e => {
@@ -263,13 +280,5 @@ export function initCalendar(onChange) {
     if (d) return select(selected === d.dataset.date ? null : d.dataset.date);
     const b = e.target.closest(".cal-nav");
     if (b && !b.disabled) goToMonth(state.monthsBack - +b.dataset.dir);
-  });
-  $("cal").addEventListener("change", e => {
-    const sel = e.target.closest(".cal-pick");
-    if (!sel) return;
-    setDuel(+sel.dataset.side, sel.value);
-    drawCalendar();
-    changed();
-    $("cal").querySelector(`.cal-pick[data-side="${sel.dataset.side}"]`)?.focus();
   });
 }
