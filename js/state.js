@@ -15,6 +15,7 @@ export const USERS = readPlayers().map((name, i) => ({ name, i }));
 export const state = {
   players: USERS,   // the ones whose data loaded
   missing: [],      // the ones whose data didn't
+  stale: [],        // the ones whose data didn't refresh last time, so it's from earlier
   data: null,       // [{ date, counts: [one per player] }], oldest first
   byDate: new Map(),
   monthsBack: 0,    // the month on show: 0 is the current one
