@@ -6,6 +6,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 // for today for the first few hours, even if someone has contributed. This says when it arrives.
 import { githubDayStarts } from "./dates.js";
 import { ICONS } from "./icons.js";
+import { initMenu } from "./menu.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -123,9 +124,14 @@ function tab(u, side) {
   const line = !row ? `GitHub shows today from ${githubDayStarts()}`
     : frozen ? `Frozen: ${frozen.have} of ${frozen.need} to thaw, by ${fmt(frozen.by, { weekday: "short" })}`
     : today ? `${plural(today, "contribution")} today` : "Nothing yet today";
+  // With more players than the two on show, the name opens a menu of them all (menu.js)
+  const who = side ? "Right player" : "Left player";
   const name = state.players.length > 2
-    ? `<select class="cal-pick" data-side="${side}" aria-label="${side ? "Right" : "Left"} player">${state.players.map(p =>
-        `<option value="${p.name}"${p === u ? " selected" : ""}>${p.name}</option>`).join("")}</select>`
+    ? `<span class="menu cal-menu" data-side="${side}">
+        <button type="button" class="menu-btn cal-pick" aria-haspopup="listbox" aria-expanded="false" aria-label="${who}: ${u.name}"><span class="menu-current">${u.name}</span><svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <ul class="menu-list" role="listbox" aria-label="${who}" tabindex="-1" hidden>${state.players.map((p, i) =>
+          `<li role="option" id="pick-${side}-${i}" data-value="${p.name}" aria-selected="${p === u}"><b>${p.name}</b></li>`).join("")}</ul>
+      </span>`
     : `<span class="cal-name">${u.name}</span>`;
   return `<div><div class="cal-tab" style="${bg}">
       <span class="line">${name}<span class="cal-streak${risk ? " risk" : frozen || freezing ? " frozen" : ""}">streak ${current}${flag}</span></span>
@@ -184,6 +190,13 @@ export function drawCalendar() {
       ${sidePages(1)}
     </div>`;
   glideHeight($("cal").querySelector(".cal-sheet"), before);
+  // Picking a player for a side (picking the one on the other side swaps them over)
+  $("cal").querySelectorAll(".cal-menu").forEach(m => initMenu(m, name => {
+    setDuel(+m.dataset.side, name);
+    drawCalendar();
+    changed();
+    $("cal").querySelector(`.cal-menu[data-side="${m.dataset.side}"] .menu-btn`)?.focus();
+  }));
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 
   // The key under the calendar: each step half the left player's color and half the right's, as bright as the days
@@ -256,7 +269,7 @@ export function initCalendar(onChange) {
   // Clicking a day selects it, clicking it again lets go; so does clicking anywhere else, or Esc. Turning the page,
   // changing the score or the players isn't letting go: the day is still selected when its month is back on show.
   document.addEventListener("click", e => {
-    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .metric button, .cal-pick")) select(null);
+    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .menu")) select(null);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) select(null); });
   cal.addEventListener("click", e => {
@@ -264,13 +277,5 @@ export function initCalendar(onChange) {
     if (d) return select(selected === d.dataset.date ? null : d.dataset.date);
     const b = e.target.closest(".cal-nav");
     if (b && !b.disabled) goToMonth(state.monthsBack - +b.dataset.dir);
-  });
-  $("cal").addEventListener("change", e => {
-    const sel = e.target.closest(".cal-pick");
-    if (!sel) return;
-    setDuel(+sel.dataset.side, sel.value);
-    drawCalendar();
-    changed();
-    $("cal").querySelector(`.cal-pick[data-side="${sel.dataset.side}"]`)?.focus();
   });
 }
