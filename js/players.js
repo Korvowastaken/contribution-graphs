@@ -1,5 +1,5 @@
-import { PLAYERS, PALETTE, contributionsUrl } from "./config.js";
-import { USERS, USERNAME, state, duelPair } from "./state.js";
+import { PLAYERS, PALETTE, USERNAME, contributionsUrl } from "./config.js";
+import { USERS, state, duelPair } from "./state.js";
 import { $ } from "./util.js";
 
 // The players bar under the header: everyone in the group, a × to take someone out, and + Add player.

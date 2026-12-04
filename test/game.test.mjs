@@ -1,22 +1,23 @@
-// The Telegram bot's numbers and messages (bot/game.mjs), from made-up players. Their names aren't in TELEGRAM in
-// js/config.js, so they're written in bold rather than pinged.
+// The Telegram bot's numbers and messages (bot/game.mjs), from made-up players. Without a Telegram username they're
+// written in bold rather than pinged.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shift } from "../js/dates.js";
 import { THAW } from "../js/streak.js";
-import { TELEGRAM } from "../js/config.js";
 import { morning, moments, reminder, dayEnd, weekResult, monthResult, monthBoard, weekBoard, todayBoard, leader, streakBoard } from "../bot/game.mjs";
 
 const MON = "2026-11-02"; // a Monday
 const day = k => shift(MON, k);
-// A player with these counts on the days from start on
-const player = (name, counts, start = MON) => ({ name, days: new Map(counts.map((c, k) => [shift(start, k), c])) });
+// A player with these counts on the days from start on, and no Telegram username unless given
+const player = (name, counts, start = MON, tg = null) => ({ name, tg, days: new Map(counts.map((c, k) => [shift(start, k), c])) });
 // For text with the thaw target in it, which follows THAW
 const has = (text, part) => assert.ok(text.includes(part), `expected ${JSON.stringify(part)} in:\n${text}`);
 
-test("the made-up players have no Telegram handle", () => {
-  for (const name of ["ana", "ben", "cy"]) assert.ok(!(name in TELEGRAM), `${name} is in TELEGRAM: rename them in these tests`);
+test("a player with a Telegram username gets pinged in the reminder", () => {
+  const text = reminder([player("ana", [1, 1, 0], MON, "ana_tg"), player("ben", [1, 1, 0])], day(2), 18);
+  has(text, "@ana_tg: nothing yet.");
+  has(text, "<b>ben</b>: nothing yet.");
 });
 
 test("morning: yesterday's scoreboard, ranked, with the streaks going", () => {

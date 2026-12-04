@@ -1,7 +1,4 @@
-import { PLAYERS, PALETTE } from "./config.js";
-
-// A GitHub username: letters, digits and single hyphens between them, up to 39 characters
-export const USERNAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+import { PLAYERS, PALETTE, USERNAME } from "./config.js";
 
 // The players: ?players=a,b,c in the page's address (how players added on the page are kept), else the list in
 // config.js. Only valid GitHub usernames get through, since names are written into the page.

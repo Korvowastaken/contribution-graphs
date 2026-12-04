@@ -1,7 +1,8 @@
 // The game's numbers for the Telegram bot: everyone's contributions, streaks, weeks and records, and the messages
 // built from them. Kept apart from when things are sent (hourly.mjs), so replies to commands can use the same.
+// A player here is { name, tg, days }: their GitHub username, their Telegram username (or null) and their past year.
 
-import { PLAYERS, TIME_ZONE, TELEGRAM, contributionsUrl } from "../js/config.js";
+import { TIME_ZONE, contributionsUrl } from "../js/config.js";
 import { freezeStreak, THAW, THAW_DAYS } from "../js/streak.js";
 import { shift, weekOf, githubDayStarts } from "../js/dates.js";
 
@@ -9,29 +10,28 @@ const dayBefore = d => shift(d, -1);
 export const show = (d, o = { weekday: "short", month: "short", day: "numeric" }) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 
-// The date, hour and weekday right now in the group's time zone
-export function now(at = new Date()) {
+// The date and hour right now in a chat's time zone
+export function now(timeZone = TIME_ZONE, at = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-    timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
   }).formatToParts(at).map(x => [x.type, x.value]));
   return { today: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
 }
 
-// Everyone's past year, from the same public data as the site: [{ name, days: Map(date → count) }].
-// Throws if anyone can't be loaded, so nothing is said from half the picture.
-export async function load(tries = 3) {
-  return Promise.all(PLAYERS.map(async name => {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const r = await fetch(contributionsUrl(name));
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return { name, days: new Map((await r.json()).contributions.map(c => [c.date, c.count])) };
-      } catch (e) {
-        if (attempt >= tries) throw new Error(`${name}: ${e.message}`);
-        await new Promise(r => setTimeout(r, 5000 * attempt));
-      }
+// One GitHub user's past year, from the same public data as the site: Map(date → count). Null for a user GitHub
+// doesn't have; throws when the data can't be reached.
+export async function fetchDays(name, tries = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetch(contributionsUrl(name));
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return new Map((await r.json()).contributions.map(c => [c.date, c.count]));
+    } catch (e) {
+      if (attempt >= tries) throw new Error(`${name}: ${e.message}`);
+      await new Promise(r => setTimeout(r, 5000 * attempt));
     }
-  }));
+  }
 }
 
 const count = (p, d) => p.days.get(d) || 0;
@@ -50,8 +50,8 @@ const bestBefore = (p, d) => Math.max(0, ...[...p.days].filter(([k]) => k < d).m
 
 export const html = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const b = name => `<b>${html(name)}</b>`;
-// "@handle" pings them in the group (set in js/config.js); without one, the GitHub name
-const ping = name => TELEGRAM[name] ? `@${TELEGRAM[name].replace(/^@/, "")}` : b(name);
+// "@handle" pings them in the chat (set with /addplayer or /iam); without one, the GitHub name
+const ping = p => (p.tg ? `@${p.tg}` : b(p.name));
 const ranked = (rows, key) => [...rows].sort((x, y) => y[key] - x[key]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 // The line saying how the top of a ranking stands: nobody on it, a tie, or the one ahead (who, top score, the next one)
@@ -69,7 +69,7 @@ const thawBy = (f, today) => (f.by === today ? "by midnight" : `by ${weekday(f.b
 // would freeze their streak, break a frozen one, or end it. With some in but a frozen streak not thawed yet: how much
 // more it needs. lastCall words it for the day's end, with under an hour to go.
 function stake(p, today, lastCall) {
-  const s = ice(p, today), c = count(p, today), who = ping(p.name);
+  const s = ice(p, today), c = count(p, today), who = ping(p);
   if (s.frozen && s.current >= WORTH) {
     const more = s.frozen.need - s.frozen.have;
     if (!c) return lastCall ? `${who}: under an hour left, or your frozen ${s.current}-day streak breaks`
@@ -222,8 +222,8 @@ export const passed = (now, before, players, today) => {
 // Replies to the commands typed in the group
 
 // /today: what everyone has in so far
-export function todayBoard(players, today) {
-  if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts(TIME_ZONE, "en-US")}.`;
+export function todayBoard(players, today, timeZone = TIME_ZONE) {
+  if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts(timeZone, "en-US")}.`;
   const rows = ranked(players.map(p => ({ name: p.name, n: count(p, today) })), "n");
   return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => r.n ? `${html(r.name)}  ${r.n}` : `${html(r.name)}  nothing yet`)].join("\n");
 }

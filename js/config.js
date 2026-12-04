@@ -10,16 +10,18 @@ export const REFRESH_MS = 5 * 60 * 1000;
 // Where the numbers come from: a player's public contribution calendar, the past year of it
 export const contributionsUrl = name => `https://github-contributions-api.jogruber.de/v4/${name}?y=last`;
 
+// A GitHub username: letters, digits and single hyphens between them, up to 39 characters
+export const USERNAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+
+// The page, for the bot's links to it
+export const SITE = "https://contribution-graphs.vercel.app";
+
 // A streak shows "at risk" when nothing's in yet today and this many hours or fewer are left before midnight
 export const RISK_HOURS = 6;
 
-// The Telegram bot (bot/): the time zone the group's day runs on, and each player's Telegram
-// username, so the reminder pings them. Anyone left out is named by their GitHub username, without a ping.
+// The Telegram bot (bot/): the time zone a chat's day runs on until someone there picks another with /timezone.
+// Each chat keeps its own players, added with /addplayer.
 export const TIME_ZONE = "Africa/Addis_Ababa";
-export const TELEGRAM = {
-  korvowastaken: "korvowastaken",
-  SammyG02: "makuuna_hatata",
-};
 
 // The group's Telegram invite link (in Telegram: the group's info > Invite link). When it's set, the page shows a
 // "Telegram group" link beside the players so anyone can find the group; when it's empty, the link isn't shown.
