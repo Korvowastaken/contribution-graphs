@@ -7,6 +7,9 @@ export const PALETTE = ["#e8524f", "#3fa2d4", "#d99a1a", "#2f9a5a", "#8b5ccc"];
 
 export const REFRESH_MS = 5 * 60 * 1000;
 
+// Where the numbers come from: a player's public contribution calendar, the past year of it
+export const contributionsUrl = name => `https://github-contributions-api.jogruber.de/v4/${name}?y=last`;
+
 // A streak shows "at risk" when nothing's in yet today and this many hours or fewer are left before midnight
 export const RISK_HOURS = 6;
 

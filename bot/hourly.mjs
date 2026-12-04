@@ -19,7 +19,8 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { RISK_HOURS } from "../js/config.js";
-import { now, load, reminder, dayEnd, morning, weekResult, monthResult, moments, leader, passed, weekStart, daysBefore } from "./game.mjs";
+import { now, load, reminder, dayEnd, morning, weekResult, monthResult, moments, leader, passed } from "./game.mjs";
+import { shift, weekOf } from "../js/dates.js";
 import { send, chats } from "./telegram.mjs";
 
 const MORNING = 9, MORNING_UNTIL = 12;            // a scoreboard that missed the morning isn't sent late in the day
@@ -68,7 +69,7 @@ console.log(`${today} ${hour}:00`);
 if (state.morning !== today && hour >= MORNING) {
   if (hour < MORNING_UNTIL) {
     if (today.endsWith("-01")) await post(monthResult(players, today));
-    if (weekStart(today) === today) await post(weekResult(players, today));
+    if (weekOf(today) === today) await post(weekResult(players, today));
     await post(morning(players, today));
   }
   state.morning = today;
@@ -93,7 +94,7 @@ state.said ??= {};
 if (hour >= AWAKE[0] && hour <= AWAKE[1]) {
   // All in one message, so it buzzes once
   const news = moments(players, today).filter(m => !state.said[m.key]);
-  const top = leader(players, today), start = weekStart(today);
+  const top = leader(players, today), start = weekOf(today);
   if (state.lead?.week !== start) state.lead = { week: start, name: top?.name ?? null };
   else if (top && top.name !== state.lead.name) {
     if (state.lead.name && players.some(p => p.name === state.lead.name)) news.push({ text: passed(top, state.lead.name, players, today) });
@@ -104,6 +105,6 @@ if (hour >= AWAKE[0] && hour <= AWAKE[1]) {
 }
 
 // Forget what was said more than two weeks ago
-const old = daysBefore(today, 14);
+const old = shift(today, -14);
 for (const [k, d] of Object.entries(state.said)) if (d < old) delete state.said[k];
 save();

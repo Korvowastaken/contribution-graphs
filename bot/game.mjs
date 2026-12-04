@@ -1,15 +1,11 @@
 // The game's numbers for the Telegram bot: everyone's contributions, streaks, weeks and records, and the messages
 // built from them. Kept apart from when things are sent (hourly.mjs), so replies to commands can use the same.
 
-import { PLAYERS, TIME_ZONE, TELEGRAM } from "../js/config.js";
+import { PLAYERS, TIME_ZONE, TELEGRAM, contributionsUrl } from "../js/config.js";
 import { freezeStreak, THAW, THAW_DAYS } from "../js/streak.js";
+import { shift, weekOf, githubDayStarts } from "../js/dates.js";
 
-// Dates are "YYYY-MM-DD", as GitHub gives them
-const shift = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-export const dayBefore = d => shift(d, -1);
-export const daysBefore = (d, n) => shift(d, -n);
-// Weeks run Monday to Sunday, as on the calendar
-export const weekStart = d => shift(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+const dayBefore = d => shift(d, -1);
 export const show = (d, o = { weekday: "short", month: "short", day: "numeric" }) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 
@@ -27,7 +23,7 @@ export async function load(tries = 3) {
   return Promise.all(PLAYERS.map(async name => {
     for (let attempt = 1; ; attempt++) {
       try {
-        const r = await fetch(`https://github-contributions-api.jogruber.de/v4/${name}?y=last`);
+        const r = await fetch(contributionsUrl(name));
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return { name, days: new Map((await r.json()).contributions.map(c => [c.date, c.count])) };
       } catch (e) {
@@ -47,12 +43,10 @@ const strict = (p, today) => run(p, count(p, today) ? today : dayBefore(today));
 const ice = (p, today) => freezeStreak([...p.days].sort(([a], [b]) => (a < b ? -1 : 1)), today);
 // The bot keeps streaks with freezes
 export const streak = (p, today) => ice(p, today).current;
-// Contributions from Monday of the week through the given day
-export const week = (p, start, through) => { let s = 0; for (let d = start; d <= through; d = shift(d, 1)) s += count(p, d); return s; };
+// Contributions from one day through another, both included
+const total = (p, start, through) => { let s = 0; for (let d = start; d <= through; d = shift(d, 1)) s += count(p, d); return s; };
 // The best day before the given date, over the year there's data for
-export const bestBefore = (p, d) => Math.max(0, ...[...p.days].filter(([k]) => k < d).map(([, c]) => c));
-// When GitHub's day starts, on the group's clock (its days run on UTC: 3:00 AM in UTC+3)
-const githubDayStarts = () => new Date(Date.UTC(2000, 0, 1)).toLocaleTimeString("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
+const bestBefore = (p, d) => Math.max(0, ...[...p.days].filter(([k]) => k < d).map(([, c]) => c));
 
 export const html = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const b = name => `<b>${html(name)}</b>`;
@@ -60,6 +54,9 @@ const b = name => `<b>${html(name)}</b>`;
 const ping = name => TELEGRAM[name] ? `@${TELEGRAM[name].replace(/^@/, "")}` : b(name);
 const ranked = (rows, key) => [...rows].sort((x, y) => y[key] - x[key]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// The line saying how the top of a ranking stands: nobody on it, a tie, or the one ahead (who, top score, the next one)
+const standing = ([first, second], { none, tie, ahead }) =>
+  !first.n ? none : second && second.n === first.n ? tie(first.n) : ahead(b(first.name), first.n, second?.n);
 
 // The shortest streak worth a message: a 1-day streak still freezes and thaws (and shows so on the site and in
 // /streaks), but the reminders, the morning post and the news only talk about streaks of 2 days or more
@@ -135,12 +132,13 @@ export function morning(players, today) {
 
 // Monday morning: how last week ended, Monday to Sunday
 export function weekResult(players, today) {
-  const end = dayBefore(weekStart(today)), start = weekStart(end);
-  const rows = ranked(players.map(p => ({ name: p.name, n: week(p, start, end) })), "n");
-  const [first, second] = rows;
-  const verdict = !first.n ? "Nobody contributed last week."
-    : second && second.n === first.n ? `A tie at the top, ${first.n} each.`
-    : `${b(first.name)} wins the week${second ? `, ${first.n} to ${second.n}` : ""}.`;
+  const end = dayBefore(weekOf(today)), start = weekOf(end);
+  const rows = ranked(players.map(p => ({ name: p.name, n: total(p, start, end) })), "n");
+  const verdict = standing(rows, {
+    none: "Nobody contributed last week.",
+    tie: n => `A tie at the top, ${n} each.`,
+    ahead: (who, n, next) => `${who} wins the week${next !== undefined ? `, ${n} to ${next}` : ""}.`,
+  });
   return [`<b>Last week</b>, ${show(start, { month: "short", day: "numeric" })} to ${show(end, { month: "short", day: "numeric" })}`,
     verdict, "", ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`)].join("\n");
 }
@@ -149,29 +147,34 @@ export function weekResult(players, today) {
 const monthOf = d => d.slice(0, 8) + "01";
 const activeDays = (p, start, through) => { let n = 0; for (let d = start; d <= through; d = shift(d, 1)) n += count(p, d) ? 1 : 0; return n; };
 const monthRows = (players, start, through) =>
-  ranked(players.map(p => ({ name: p.name, n: week(p, start, through), days: activeDays(p, start, through) })), "n");
+  ranked(players.map(p => ({ name: p.name, n: total(p, start, through), days: activeDays(p, start, through) })), "n");
 const monthLines = rows => rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`);
 
 // The 1st of the month, in the morning: last month's champion, by contributions. (The site's 🏆 follows its Score by
 // setting, so with Points or Days picked it can name someone else.)
 export function monthResult(players, today) {
   const end = dayBefore(monthOf(today)), start = monthOf(end), name = show(end, { month: "long" });
-  const rows = monthRows(players, start, end), [first, second] = rows;
-  const verdict = !first.n ? `Nobody contributed in ${name}.`
-    : second && second.n === first.n ? `${name} ends in a tie, ${first.n} each.`
-    : `🏆 ${b(first.name)} is ${name}'s champion${second ? `, ${first.n} to ${second.n}` : ""}.`;
+  const rows = monthRows(players, start, end);
+  const verdict = standing(rows, {
+    none: `Nobody contributed in ${name}.`,
+    tie: n => `${name} ends in a tie, ${n} each.`,
+    ahead: (who, n, next) => `🏆 ${who} is ${name}'s champion${next !== undefined ? `, ${n} to ${next}` : ""}.`,
+  });
   return [`<b>${name}</b>, the month's result`, verdict, "", ...monthLines(rows)].join("\n");
 }
 
 // /month: this month so far
 export function monthBoard(players, today) {
-  const rows = monthRows(players, monthOf(today), today), [first, second] = rows;
-  const verdict = !first.n ? "Nobody's on the board yet."
-    : second && second.n === first.n ? `Tied at the top, ${first.n} each.`
-    : `${b(first.name)} leads${second ? ` by ${first.n - second.n}` : ""}.`;
+  const rows = monthRows(players, monthOf(today), today);
   return [`<b>${show(today, { month: "long" })} so far</b>, to the ${show(today, { day: "numeric" })}${ordinal(+today.slice(8))}`,
-    ...monthLines(rows), "", verdict].join("\n");
+    ...monthLines(rows), "", standing(rows, SO_FAR)].join("\n");
 }
+// Who leads a week or a month still going
+const SO_FAR = {
+  none: "Nobody's on the board yet.",
+  tie: n => `Tied at the top, ${n} each.`,
+  ahead: (who, n, next) => `${who} leads${next !== undefined ? ` by ${n - next}` : ""}.`,
+};
 const ordinal = n => (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 
 const MILESTONES = [7, 14, 30, 50, 100, 150, 200, 250, 300, 365];
@@ -208,11 +211,11 @@ export function moments(players, today) {
 
 // This week's leader, or null while it's a tie or nobody has anything
 export function leader(players, today) {
-  const rows = ranked(players.map(p => ({ name: p.name, n: week(p, weekStart(today), today) })), "n");
+  const rows = ranked(players.map(p => ({ name: p.name, n: total(p, weekOf(today), today) })), "n");
   return rows[0].n && rows[0].n !== rows[1]?.n ? rows[0] : null;
 }
 export const passed = (now, before, players, today) => {
-  const was = week(players.find(p => p.name === before), weekStart(today), today);
+  const was = total(players.find(p => p.name === before), weekOf(today), today);
   return `${b(now.name)} just passed ${b(before)} for the week, ${now.n} to ${was}`;
 };
 
@@ -220,21 +223,17 @@ export const passed = (now, before, players, today) => {
 
 // /today: what everyone has in so far
 export function todayBoard(players, today) {
-  if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts()}.`;
+  if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts(TIME_ZONE, "en-US")}.`;
   const rows = ranked(players.map(p => ({ name: p.name, n: count(p, today) })), "n");
   return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => r.n ? `${html(r.name)}  ${r.n}` : `${html(r.name)}  nothing yet`)].join("\n");
 }
 
 // /week: this week so far, Monday to today
 export function weekBoard(players, today) {
-  const start = weekStart(today);
-  const rows = ranked(players.map(p => ({ name: p.name, n: week(p, start, today) })), "n");
-  const [first, second] = rows;
-  const verdict = !first.n ? "Nobody's on the board yet."
-    : second && second.n === first.n ? `Tied at the top, ${first.n} each.`
-    : `${b(first.name)} leads${second ? ` by ${first.n - second.n}` : ""}.`;
+  const start = weekOf(today);
+  const rows = ranked(players.map(p => ({ name: p.name, n: total(p, start, today) })), "n");
   return [`<b>This week</b>, ${show(start, { month: "short", day: "numeric" })} to ${show(today, { month: "short", day: "numeric" })}`,
-    ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", verdict].join("\n");
+    ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", standing(rows, SO_FAR)].join("\n");
 }
 
 // /streaks: everyone's streak with freezes (and where a frozen one stands), their best in the past year, and GitHub's

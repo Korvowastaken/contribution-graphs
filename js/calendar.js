@@ -2,6 +2,9 @@ import { RISK_HOURS } from "./config.js";
 import { state, duelPair, setDuel, colorOf } from "./state.js";
 import { points, streaks, badges, METRICS } from "./stats.js";
 import { $, fmt, iso, localToday } from "./util.js";
+// GitHub's public graph, the one the data comes from, starts each day at midnight UTC, so east of UTC there's no data
+// for today for the first few hours, even if someone has contributed. This says when it arrives.
+import { githubDayStarts } from "./dates.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -17,14 +20,6 @@ const BLANK = `<span class="cal-day"><span class="cal-dot blank"></span></span>`
 
 let turning = null; // { from, to } in months back, while a page turns
 export const isTurning = () => !!turning;
-
-// GitHub's public graph, the one the data comes from, starts each day at midnight UTC. East of UTC a new day begins
-// earlier than that, so for a few hours there's no data for today yet even if someone has contributed. This is when
-// it arrives, on the viewer's clock (3:00 AM in UTC+3).
-const githubDayStarts = () => {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-};
 
 const monthStart = back => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() - back, 1); };
 // An earlier month is there to turn to while it still overlaps the loaded year

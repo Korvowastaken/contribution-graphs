@@ -123,12 +123,13 @@ chats; `node bot/setup.mjs --off` takes it off.
 | --- | --- |
 | `index.html` | The page's structure |
 | `css/style.css` | All the styling |
-| `js/config.js` | The players, their colors, how often to refresh, the bot's time zone |
+| `js/config.js` | The players, their colors, how often to refresh, where the data comes from, the bot's time zone |
 | `js/main.js` | Wires everything together and refreshes every 5 minutes |
 | `js/data.js` | Fetches everyone's contributions |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
 | `js/stats.js` | Points, streaks and the three ways to keep score |
 | `js/streak.js` | The streak with freezes, shared with the Telegram bot |
+| `js/dates.js` | Date helpers (weeks, when GitHub's day starts), shared with the Telegram bot |
 | `js/calendar.js` | The calendar, its tabs and the page turn |
 | `js/chart.js` | This year's chart |
 | `js/players.js` | The players bar and + Add player |
