@@ -55,6 +55,9 @@ so serve the folder rather than opening `index.html` as a file. Any static serve
 
 On Vercel it deploys as a static site as it is.
 
+The tests cover the streak rule and the bot's messages. Run them with `npm test` (Node 20 or later, still nothing to
+install). GitHub runs them on every pull request and on main.
+
 ## Telegram bot
 
 A bot keeps the group's Telegram chat in the game. Times are in the time zone set in `js/config.js`.
@@ -140,7 +143,8 @@ chats; `node bot/setup.mjs --off` takes it off.
 | `bot/setup.mjs` | Points the bot at the deployed site, once |
 | `bot/telegram.mjs` | Talking to Telegram |
 | `api/telegram.js` | The Vercel function Telegram sends messages to |
-| `package.json` | Only says the JavaScript is modules, for Node and Vercel; there's nothing to install |
+| `test/` | Tests for the streak rule and the bot's messages, run with `npm test` |
+| `package.json` | Says the JavaScript is modules, for Node and Vercel, and how to run the tests; there's nothing to install |
 
 ## Where the numbers come from
 
