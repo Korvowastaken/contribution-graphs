@@ -137,17 +137,20 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .cal-streak.risk { color: var(--risk); }
 .cal-streak.frozen { color: var(--ice); }
 .cal-today { font-size: 12px; font-weight: 500; color: var(--ink-strong); }
-/* Badges at the end of a tab's second line: 🔥 a 30-day streak, ⚡ a 50-contribution day, 🏆 months won */
-.cal-badges { display: inline-flex; gap: 6px; font-style: normal; white-space: nowrap; cursor: default; }
-.badge { font-size: 13px; line-height: 1; letter-spacing: 0; }
-.badge small { font-size: 10px; font-weight: 600; margin-left: 1px; color: var(--ink-strong); }
+/* The line icons (icons.js): drawn in the color of the text they sit in */
+.ico { width: 1em; height: 1em; vertical-align: -0.125em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Badges at the end of a tab's second line: a 30-day streak, a 50-contribution day, months won. Quieter than the
+   writing beside them. */
+.cal-badges { display: inline-flex; gap: 7px; font-style: normal; white-space: nowrap; cursor: default; }
+.badge { display: inline-flex; align-items: center; font-size: 12px; line-height: 1; letter-spacing: 0; color: var(--ink); }
+.badge small { font-size: 10px; font-weight: 600; margin-left: 2px; color: var(--ink); }
 .cal-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px 12px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-bottom: 1px solid rgba(85, 82, 75, 0.35); font-size: 11px; text-align: center; color: var(--ink); }
 .cal-score { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 12px; }
 .cal-score b { font-size: 30px; line-height: 1; font-style: normal; font-weight: 500; letter-spacing: 0; white-space: nowrap; color: var(--ink-strong); }
 .cal-score b.long { font-size: 22px; }
 .cal-score span { font-size: 11px; line-height: 1.3; color: var(--ink); text-align: center; }
 .cal-score .unit-short { display: none; }
-/* A finished month's champion: the score underlined in their color, and a 🏆 */
+/* A finished month's champion: the score underlined in their color, and a crown */
 /* drawn as an underline so it takes no room: a finished month is exactly as tall as the current one */
 .cal-score.has-champ b { text-decoration: underline 3px; text-underline-offset: 7px; text-decoration-skip-ink: none; }
 .cal-score .champ { font-style: normal; font-weight: 600; color: var(--ink-strong); cursor: default; }

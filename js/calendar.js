@@ -5,6 +5,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 // GitHub's public graph, the one the data comes from, starts each day at midnight UTC, so east of UTC there's no data
 // for today for the first few hours, even if someone has contributed. This says when it arrives.
 import { githubDayStarts } from "./dates.js";
+import { ICONS } from "./icons.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -35,7 +36,7 @@ function page(back, sides) {
   const colors = sides.map((u, side) => u && colorOf(u, side));
   // With freezes, the days that froze a streak, and what became of each (see streak.js)
   const ice = sides.map((u, side) => (u && state.streak === "freezes" ? streaks(idx[side]) : null));
-  const ICE = { frozen: s => `frozen ❄ ${s.frozen.have}/${s.frozen.need}`, thawed: () => "froze ❄ · thawed", melted: () => "froze ❄ · broke" };
+  const ICE = { frozen: s => `frozen, ${s.frozen.have} of ${s.frozen.need} to thaw`, thawed: () => "froze · thawed", melted: () => "froze · broke" };
   const pts = [0, 0], contrib = [0, 0], active = [0, 0];
   const dayRows = [[], []], weeks = [];
 
@@ -86,7 +87,7 @@ function page(back, sides) {
 }
 
 // The champion of a month that's over: the one top score of all the players (not just the two on show), kept the
-// way picked at the top right. The same rule as the 🏆 badges (see badges in stats.js): whole months only, so none for
+// way picked at the top right. The same rule as the months-won badges (see badges in stats.js): whole months only, so none for
 // the current month or for one the data starts partway through, none for a tie, and none without a rival. The bot's
 // month result always counts contributions, so with Points or Days picked here the two can name different champions.
 function champion(back) {
@@ -118,7 +119,7 @@ function tab(u, side) {
   const late = row && !today && current > 0 && hoursLeft <= RISK_HOURS;
   // With freezes, a miss tonight only freezes the streak while this week's freeze is still there; otherwise it's at risk
   const risk = late && !canFreeze, freezing = late && canFreeze;
-  const flag = risk ? " at risk" : frozen ? " ❄" : freezing ? " · freezes tonight" : "";
+  const flag = risk ? " at risk" : frozen ? ` <span title="Frozen">${ICONS.frozen}</span>` : freezing ? " · freezes tonight" : "";
   const line = !row ? `GitHub shows today from ${githubDayStarts()}`
     : frozen ? `Frozen: ${frozen.have} of ${frozen.need} to thaw, by ${fmt(frozen.by, { weekday: "short" })}`
     : today ? `${plural(today, "contribution")} today` : "Nothing yet today";
@@ -136,7 +137,7 @@ function tab(u, side) {
 function badgeRow(s) {
   const list = badges(s);
   return list.length ? `<span class="cal-badges">${list.map(b =>
-    `<span class="badge" title="${b.title}" aria-label="${b.title}">${b.icon}${b.n > 1 ? `<small>${b.n}</small>` : ""}</span>`).join("")}</span>` : "";
+    `<span class="badge" title="${b.title}" aria-label="${b.title}">${ICONS[b.icon]}${b.n > 1 ? `<small>${b.n}</small>` : ""}</span>`).join("")}</span>` : "";
 }
 
 // The calendar: the tabs, then the sheet. The sheet is a grid of three columns: each player's page on either side,
@@ -160,7 +161,7 @@ export function drawCalendar() {
   const sidePages = s => pages.map(p =>
     `<div class="cal-side${p.cls ? " " + p.cls : ""}" style="grid-column: ${s ? 3 : 1}; grid-row: 2 / span ${p.rows + 1}">${p.side(s)}</div>`).join("");
   const score = sides[1] ? `${n(shown.pts[0])}–${n(shown.pts[1])}` : n(shown.pts[0]);
-  // A month that's over has a champion: the score underlined in their color like a won week, and a 🏆 (their name
+  // A month that's over has a champion: the score underlined in their color like a won week, and a crown (their name
   // shows on hover and is read out, without taking a line that would make finished months taller)
   const champ = champion(shown.back);
   // In the champion's color when they're one of the two on show; otherwise a plain ink underline, since past five
@@ -168,7 +169,7 @@ export function drawCalendar() {
   const side = champ ? sides.indexOf(champ) : -1;
   const won = champ ? ` style="text-decoration-color: ${side >= 0 ? colorOf(champ, side) : "var(--ink-strong)"}"` : "";
   const label = !champ ? `<span>${shown.short}</span>`
-    : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} 🏆</span>`;
+    : `<span class="champ" title="${champ.name} won ${shown.long}" aria-label="${shown.short}, won by ${champ.name}">${shown.short} ${ICONS.month}</span>`;
   const before = $("cal").querySelector(".cal-sheet")?.offsetHeight;
   $("cal").innerHTML = `
     <div class="cal-grid">
