@@ -150,6 +150,7 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | --- | --- |
 | `index.html` | The page's structure |
 | `css/style.css` | All the styling |
+| `manifest.webmanifest`, `icons/` | The name and icon for adding the page to a phone's home screen |
 | `js/config.js` | The page's players, their colors, how often to refresh, where the data comes from, new chats' time zone |
 | `js/main.js` | Wires everything together, and refreshes every 2 minutes and on coming back to the tab |
 | `js/version.js` | Notices a new version going live and offers a reload |
