@@ -1,0 +1,11 @@
+{
+  "name": "Contribution Graphs",
+  "short_name": "Contributions",
+  "display": "standalone",
+  "background_color": "#e9e2d2",
+  "theme_color": "#e9e2d2",
+  "icons": [
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

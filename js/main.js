@@ -20,7 +20,6 @@ const chart = () => drawChart(goToMonth);
 function render() {
   const today = localToday();
   $("date").textContent = `${fmt(today, { weekday: "short" })} ${fmt(today)}`;
-  $("who").textContent = list(state.players.map(u => u.name));
   $("status").textContent = [state.missing.length ? `Couldn't load ${list(state.missing)}.` : "",
     state.stale.length ? `Couldn't update ${list(state.stale)} just now, so ${state.stale.length > 1 ? "theirs are" : "theirs is"} from earlier; trying again soon.` : ""].filter(Boolean).join(" ");
   drawPlayers();
@@ -46,7 +45,7 @@ async function refresh() {
     return;
   }
   last = Date.now();
-  $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + `, refreshes every ${REFRESH_MS / 60e3} minutes.`;
+  $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   render();
 }
 
@@ -71,6 +70,8 @@ const STREAK_NOTES = {
   freezes: `Streaks with freezes: miss a day and the streak freezes instead of breaking. Thaw it with ${THAW} contributions over the next ${THAW_DAYS} days. One freeze a week.`,
   github: "Streaks as GitHub counts them: days in a row, and one missed day breaks it.",
 };
+// The menu says the rule too, for phones, where the line under the header is left out
+$("streak-freezes").querySelector("span").textContent = `Miss a day and it freezes; ${THAW} over the next ${THAW_DAYS} days thaws it. One a week.`;
 function showStreakMode() {
   showChoice($("streak"), state.streak);
   $("streak-note").textContent = STREAK_NOTES[state.streak];

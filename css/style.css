@@ -12,8 +12,11 @@ body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: italic 400 13px/1.5 "IBM Plex Mono", ui-monospace, monospace;
   letter-spacing: 0.12em; text-transform: uppercase;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 }
-main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
+/* Wording with a shorter form for phones (see the phone styles at the end) */
+.narrow-only { display: none; }
+main { max-width: 1080px; margin: 0 auto; padding: 40px max(20px, env(safe-area-inset-right)) 56px max(20px, env(safe-area-inset-left)); }
 
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; font-size: 13px; color: var(--ink); }
 .top h1 { margin: 0; font: inherit; }
@@ -335,11 +338,39 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
 .plot svg:focus-visible { outline: 2px solid var(--ink-strong); outline-offset: 4px; }
 .tooltip i { width: 10px; height: 10px; display: inline-block; flex: none; }
 
-.sources { margin-top: 48px; font-size: 12px; color: var(--faint); letter-spacing: 0.08em; text-transform: none; }
-.sources b { font-weight: 500; text-transform: uppercase; }
+/* The foot of the page: what the badges mean (a phone can't hover to ask), when the numbers were updated, and where
+   they come from */
+.sources { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 48px; font-size: 11px; color: var(--faint); letter-spacing: 0.06em; text-transform: none; }
+.sources > span { white-space: nowrap; }
+.sources .sources-line { flex-basis: 100%; white-space: normal; }
+.sources a { color: inherit; text-underline-offset: 3px; }
 
 @media (max-width: 600px) {
-  main { padding: 28px 12px 48px; }
+  /* Phones: tighter letters everywhere, the header in two columns, the notes left to the menus, the players on one
+     line. Opened from the home screen the page runs under the status bar, so it starts below it. */
+  body { letter-spacing: 0.06em; }
+  main { padding: max(20px, calc(env(safe-area-inset-top) + 10px)) max(14px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .wide-only { display: none; }
+  .narrow-only { display: inline; }
+  .top { display: block; }
+  .top h1 { font-size: 11px; color: var(--faint); }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-top: 10px; }
+  .top .menu { flex-direction: column; align-items: flex-start; gap: 0; }
+  .top .menu > span { font-size: 10px; color: var(--faint); }
+  .top .menu-btn { min-height: 40px; gap: 8px; font-size: 12px; }
+  #metric .menu-list { left: auto; right: 0; }
+  .metric-note { display: none; }
+  .players { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; margin: 14px -14px 0; padding: 2px 14px; font-size: 11px; }
+  .players::-webkit-scrollbar { display: none; }
+  .players-label { display: none; }
+  .chip { flex: none; min-height: 32px; gap: 6px; padding-left: 10px; }
+  .chip i { width: 8px; height: 8px; }
+  .chip-x { min-width: 28px; min-height: 28px; font-size: 15px; }
+  .add-btn { flex: none; min-height: 32px; padding: 0 12px; }
+  .group-link { flex: none; }
+  .cal { margin-top: 20px; }
+  .cal-tab { gap: 2px; }
+  .cal-tab .line { gap: 2px 8px; }
   .cal-grid { grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); column-gap: 6px; }
   .cal-sheet { grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr); }
   .cal-week { margin: 0 6px; }
@@ -359,7 +390,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; }
   .cal-name, .cal-pick { font-size: 11px; letter-spacing: 0.06em; }
   .cal-streak { font-size: 11px; letter-spacing: 0.06em; white-space: normal; }
   .tooltip { white-space: normal; font-size: 11px; letter-spacing: 0.06em; }
-  .top .menu-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 24px)); }
+  .top .menu-list { left: 0; right: auto; min-width: 0; width: min(300px, calc(100vw - 28px)); }
   .cal-menu .menu-list { min-width: 170px; }
   .board { margin-top: 48px; }
   .board-list .row button { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 6px; }

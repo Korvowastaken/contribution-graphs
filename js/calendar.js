@@ -121,7 +121,7 @@ function tab(u, side) {
   // With freezes, a miss tonight only freezes the streak while this week's freeze is still there; otherwise it's at risk
   const risk = late && !canFreeze, freezing = late && canFreeze;
   const flag = risk ? " at risk" : frozen ? ` <span title="Frozen">${ICONS.frozen}</span>` : freezing ? " · freezes tonight" : "";
-  const line = !row ? `GitHub shows today from ${githubDayStarts()}`
+  const line = !row ? `<span class="wide-only">GitHub shows today</span><span class="narrow-only">Today</span> from ${githubDayStarts()}`
     : frozen ? `Frozen: ${frozen.have} of ${frozen.need} to thaw, by ${fmt(frozen.by, { weekday: "short" })}`
     : today ? `${plural(today, "contribution")} today` : "Nothing yet today";
   // With more players than the two on show, the name opens a menu of them all (menu.js)
