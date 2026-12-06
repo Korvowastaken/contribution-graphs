@@ -5,7 +5,7 @@ you flip through month by month, with this year's trend underneath.
 
 ## What's on the page
 
-- **The calendar.** Two players face each other, one month per page. Each circle is a day, brighter the more was
+- **The calendar.** Two players face each other, one month per page. Each circle is a day, darker the more was
   done. Hover or tap a day to see the numbers for both players; click it to keep them showing. The score for each
   week sits between the two, and ‹ › turn the page. A month that's over shows its winner, the top score of all the players,
   kept the way picked in **Score by**: the month's score underlined in their color, with a 🏆. (The bot's monthly
