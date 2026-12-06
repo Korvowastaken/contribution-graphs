@@ -13,7 +13,14 @@ import { initMenu, CARET } from "./menu.js";
 // shows their streak and today's count. ‹ and › turn the page like a wall calendar. Scores are kept the way
 // picked at the top right (state.metric); the shading stays the same whichever it is.
 
-const ALPHA = [0, 0.3, 0.52, 0.76, 1];
+// A day's shade, by its points: the player's color laid over the paper, a little more each step, and at the top step
+// deepened toward the ink, so the busiest days still stand out from the merely busy ones
+const STEPS = [null, [0.2, 0], [0.5, 0], [1, 0], [1, 0.32]]; // [how much of the color, how much darker]
+const PAPER = [233, 226, 210], DEEP = [46, 44, 40];
+const shade = (hex, p) => {
+  const [a, d] = STEPS[p], c = rgb(hex).split(", ").map(Number);
+  return `rgb(${c.map((v, k) => Math.round((PAPER[k] * (1 - a) + v * a) * (1 - d) + DEEP[k] * d)).join(", ")})`;
+};
 const TURN_MS = 720; // a little longer than the turn itself (700ms in style.css), so it always finishes first
 const rgb = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(", ");
 const n = v => v.toLocaleString("en-US");
@@ -57,7 +64,7 @@ function page(back, sides) {
       if (!c && mark) return dot(`none ice ${mark}`, date, u.name, when, `nothing · ${ICE[mark](ice[side])}`, side);
       if (!c) return dot("none", date, u.name, when, "nothing", side);
       const p = points(c);
-      return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: rgba(${rgb(colors[side])}, ${ALPHA[p]})`);
+      return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: ${shade(colors[side], p)}`);
     }).join(""));
 
     const [a, b] = week;
@@ -200,10 +207,10 @@ export function drawCalendar() {
   showSelected(); // a selected day stays selected through redraws (a refresh, a new score mode, turning back to it)
 
   // The key under the calendar: each step half the left player's color and half the right's, as bright as the days
-  const tones = sides.filter(Boolean).map((u, side) => rgb(colorOf(u, side)));
-  const step = a => tones.length > 1
-    ? `linear-gradient(90deg, rgba(${tones[0]}, ${a}) 50%, rgba(${tones[1]}, ${a}) 50%)` : `rgba(${tones[0]}, ${a})`;
-  $("key-scale").innerHTML = `less <i class="k0"></i>${ALPHA.slice(1).map(a => `<i style="background: ${step(a)}"></i>`).join("")} more`;
+  const tones = sides.filter(Boolean).map((u, side) => colorOf(u, side));
+  const step = p => tones.length > 1
+    ? `linear-gradient(90deg, ${shade(tones[0], p)} 50%, ${shade(tones[1], p)} 50%)` : shade(tones[0], p);
+  $("key-scale").innerHTML = `less <i class="k0"></i>${[1, 2, 3, 4].map(p => `<i style="background: ${step(p)}"></i>`).join("")} more`;
 }
 
 // When a month has a different number of weeks than the last, the sheet's height glides to its new size instead of
