@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shift } from "../js/dates.js";
 import { THAW } from "../js/streak.js";
-import { morning, moments, reminder, dayEnd, weekResult, monthResult, monthBoard, weekBoard, todayBoard, leader, streakBoard } from "../bot/game.mjs";
+import { morning, moments, reminder, dayEnd, weekResult, monthResult, monthBoard, weekBoard, todayBoard, leader, streakBoard, versus } from "../bot/game.mjs";
 
 const MON = "2026-11-02"; // a Monday
 const day = k => shift(MON, k);
@@ -136,4 +136,25 @@ test("today: says when GitHub will show the day, before it has", () => {
 test("streaks: with freezes beside GitHub's", () => {
   const text = streakBoard([player("ana", [1, 1, 0, 5])], day(3));
   has(text, `ana  2 days, frozen: 5 of ${THAW} to thaw by Friday  (best 2, GitHub's 1)`);
+});
+
+test("/vs: two players this week, day by day, with who's ahead, days won and streaks", () => {
+  // Monday to Wednesday: ana 3, 0, 5 and ben 1, 2, 5
+  const text = versus([player("ana", [3, 0, 5]), player("ben", [1, 2, 5])], day(2));
+  has(text, "<b>ana vs ben</b>, this week (Nov 2 to Nov 4)");
+  has(text, ["<pre>       ana   ben", "Mon      3     1", "Tue      0     2", "Wed      5     5", "Week     8     8</pre>"].join("\n"));
+  has(text, "Level, 8 each.");
+  has(text, "Days won: ana 1, ben 1, 1 level");
+  has(text, "· ben 3");
+  // Early on Wednesday GitHub doesn't show the day yet: a dash, and the week so far
+  const early = versus([player("ana", [3, 0]), player("ben", [1, 4])], day(2));
+  has(early, "Wed      –     –");
+  has(early, "<b>ben</b> leads by 2.");
+  has(early, "Days won: ana 1, ben 1\n");
+});
+
+test("/vs cuts long names so the table fits a phone", () => {
+  const text = versus([player("averyverylongname", [1]), player("ben", [2])], MON);
+  has(text, "<b>averyverylongname vs ben</b>");
+  has(text, "averyvery…");
 });

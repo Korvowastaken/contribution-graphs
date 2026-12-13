@@ -2,7 +2,7 @@
 // Each chat keeps its own players (added with /addplayer) and its own time zone, in the database (store.mjs).
 
 import { USERNAME, SITE } from "../js/config.js";
-import { now, fetchDays, html, todayBoard, weekBoard, monthBoard, streakBoard, morning, weekResult, monthResult } from "./game.mjs";
+import { now, fetchDays, html, todayBoard, weekBoard, monthBoard, streakBoard, morning, weekResult, monthResult, versus } from "./game.mjs";
 import { send, me } from "./telegram.mjs";
 import { store as database, configured } from "./store.mjs";
 
@@ -86,11 +86,36 @@ async function site({ chat, store }) {
   return list.length ? `<a href="${pageFor(list)}">This chat's players on the calendar</a>` : NO_PLAYERS;
 }
 
+// /vs ben: you (known by the Telegram username you joined with) against ben; /vs ana ben: those two; just /vs in a
+// chat of two: them. A player can be named by their GitHub or their Telegram username.
+async function vs({ chat, args, from, store, days }) {
+  const list = await store.players(chat);
+  if (!list.length) return NO_PLAYERS;
+  const find = s => list.find(p => same(p.name, clean(s)) || (p.tg && same(p.tg, s.replace(/^@/, ""))));
+  const usage = "Who against whom? /vs <i>player</i> <i>player</i>, or /vs <i>player</i> for you against them once you've joined with /iam.";
+  let names;
+  if (args.length >= 2) names = args.slice(0, 2);
+  else if (args.length === 1) {
+    const mine = from?.username && list.find(p => p.tg && same(p.tg, from.username));
+    if (!mine) return usage;
+    names = [mine.name, args[0]];
+  } else if (list.length === 2) names = list.map(p => p.name);
+  else return usage;
+  const pair = names.map(find), missing = names.find((_, i) => !pair[i]);
+  if (missing) return `${b(clean(missing))} isn't playing here. /players lists who is.`;
+  if (pair[0] === pair[1]) return "Pick two different players.";
+  let players;
+  try { players = await Promise.all(pair.map(async p => ({ ...p, days: (await days(p.name)) ?? new Map() }))); }
+  catch (e) { console.error(e); return "Couldn't reach GitHub's numbers just now. Try again in a minute."; }
+  return versus(players, now(await store.timeZone(chat)).today);
+}
+
 // The commands, with how to use them and what they're for (also Telegram's command menu, in this order). The
 // scoreboards answer from the chat's players; the rest set the chat up.
 const BOARDS = {
   today: ["", "Who has what in today", todayBoard],
   week: ["", "This week so far, Monday to today", weekBoard],
+  vs: ["[player] [player]", "Two players head to head this week, day by day", vs],
   month: ["", "This month so far", monthBoard],
   streaks: ["", "Everyone's streak, frozen or not, and their best", streakBoard],
   yesterday: ["", "Yesterday's scoreboard", morning],
@@ -137,7 +162,7 @@ async function cachedDays(name) {
 // database and the contribution data, or stand-ins for the tests.
 export async function answer({ chat, command, args = [], from }, { store = database, days = cachedDays } = {}) {
   if (command === "help") return help();
-  if (SETUP[command]) return SETUP[command][2]({ chat, args, from, store, days });
+  if (SETUP[command] || command === "vs") return COMMANDS[command][2]({ chat, args, from, store, days });
   const list = await store.players(chat);
   if (!list.length) return NO_PLAYERS;
   const tz = await store.timeZone(chat);

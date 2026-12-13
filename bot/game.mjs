@@ -235,6 +235,36 @@ export function weekBoard(players, today) {
     ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", standing(rows, SO_FAR)].join("\n");
 }
 
+// /vs: two players head to head this week, a line a day from Monday to today, then the week's totals, who's ahead,
+// the days each took and their streaks. A day GitHub doesn't show yet (early in the morning) shows as a dash.
+export function versus([x, y], today) {
+  const start = weekOf(today), dates = [];
+  for (let d = start; d <= today; d = shift(d, 1)) dates.push(d);
+  // Names over 10 letters are cut, so the table fits a phone
+  const cut = s => (s.length > 10 ? s.slice(0, 9) + "…" : s);
+  const w = Math.max(4, cut(x.name).length, cut(y.name).length);
+  const row = (label, a, c) => `${label.padEnd(5)} ${String(a).padStart(w)}  ${String(c).padStart(w)}`;
+  const won = [0, 0, 0]; // x's days, y's days, days level (with something in)
+  const table = [row("", cut(x.name), cut(y.name)), ...dates.map(d => {
+    if (!x.days.has(d) && !y.days.has(d)) return row(show(d, { weekday: "short" }), "–", "–");
+    const a = count(x, d), c = count(y, d);
+    if (a || c) won[a > c ? 0 : c > a ? 1 : 2]++;
+    return row(show(d, { weekday: "short" }), a, c);
+  })];
+  const [a, c] = [total(x, start, today), total(y, start, today)];
+  table.push(row("Week", a, c));
+  const verdict = !a && !c ? "Nothing in yet this week from either."
+    : a === c ? `Level, ${a} each.` : `${b(a > c ? x.name : y.name)} leads by ${Math.abs(a - c)}.`;
+  const streakOf = p => { const s = ice(p, today); return `${html(p.name)} ${s.current}${s.frozen ? " (frozen)" : ""}`; };
+  return [
+    `<b>${html(x.name)} vs ${html(y.name)}</b>, this week (${show(start, { month: "short", day: "numeric" })} to ${show(today, { month: "short", day: "numeric" })})`,
+    `<pre>${html(table.join("\n"))}</pre>`,
+    verdict,
+    `Days won: ${html(x.name)} ${won[0]}, ${html(y.name)} ${won[1]}${won[2] ? `, ${won[2]} level` : ""}`,
+    `Streaks: ${streakOf(x)} · ${streakOf(y)}`,
+  ].join("\n");
+}
+
 // /streaks: everyone's streak with freezes (and where a frozen one stands), their best in the past year, and GitHub's
 // own streak beside it
 export function streakBoard(players, today) {

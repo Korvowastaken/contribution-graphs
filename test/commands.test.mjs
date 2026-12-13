@@ -127,6 +127,23 @@ test("the scoreboards answer from the chat's own players", async () => {
   assert.doesNotMatch(week, /torvalds/);
 });
 
+test("/vs: you against someone, any two by GitHub or Telegram name, or the only two there are", async () => {
+  const { say } = setup();
+  assert.match(await say(-1, "/vs"), /No players in this chat yet/);
+  await say(-1, "/iam octocat"); // Sam, as @sam_tg
+  await say(-1, "/addplayer torvalds @linus_t");
+  assert.match(await say(-1, "/vs"), /^<b>octocat vs torvalds<\/b>, this week/);
+  assert.match(await say(-1, "/vs torvalds"), /^<b>octocat vs torvalds<\/b>/);
+  assert.match(await say(-1, "/vs @linus_t octocat"), /^<b>torvalds vs octocat<\/b>/);
+  assert.match(await say(-1, "/vs nobody-here"), /<b>nobody-here<\/b> isn't playing here/);
+  assert.match(await say(-1, "/vs octocat @sam_tg"), /Pick two different players/);
+  await say(-1, "/addplayer SammyG02");
+  // With three, plain /vs has to be told who; and someone who hasn't joined can't be "you"
+  assert.match(await say(-1, "/vs"), /^Who against whom\?/);
+  assert.match(await say(-1, "/vs torvalds", { first_name: "Kim", username: "kim_tg" }), /^Who against whom\?/);
+  assert.match(await say(-1, "/vs torvalds sammyg02"), /^<b>torvalds vs SammyG02<\/b>/);
+});
+
 test("a supergroup's new ID takes everything over; a chat the bot left is forgotten", async () => {
   const { store, say } = setup();
   await say(-1, "/addplayer octocat @octo_cat");

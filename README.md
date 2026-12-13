@@ -81,6 +81,7 @@ Anyone in the chat can use any of these:
 | `/site` | The calendar page with this chat's players |
 | `/today` | Who has what in today |
 | `/week` | This week so far, Monday to today, and who leads |
+| `/vs [player] [player]` | Two players head to head this week, day by day: `/vs ben` for you against ben (once you've joined with `/iam`), `/vs ana ben` for any two, or just `/vs` when there are only two players. By GitHub or Telegram username |
 | `/month` | This month so far, with each player's active days |
 | `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
 | `/yesterday` | Yesterday's scoreboard |
