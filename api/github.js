@@ -12,6 +12,8 @@ import { appConfigured, loginFor, installationOf, installUrl, seal, unseal } fro
 import { store as database } from "../bot/store.mjs";
 import { send as telegram } from "../bot/telegram.mjs";
 import { html } from "../bot/game.mjs";
+import { stopButton } from "../bot/private.mjs";
+import { keyboard } from "../bot/keyboard.mjs";
 
 const CONFIRM_MS = 10 * 60e3;
 const same = (a, c) => a.toLowerCase() === c.toLowerCase();
@@ -81,7 +83,7 @@ async function confirm(request, store, send) {
   if (!(await store.players(ok.chat)).some(p => same(p.name, ok.player)))
     return page("Not a player there any more", `<p>${html(ok.player)} isn't playing in ${html(ok.title)} now.</p>`, 409);
   await store.allowPrivate(ok.chat, ok.player);
-  try { await send(`<b>${html(ok.player)}</b>'s private repositories now show in this chat. /private off stops it.`, ok.chat); }
+  try { await send(`<b>${html(ok.player)}</b>'s private repositories now show in this chat.`, ok.chat, keyboard(stopButton(ok.player))); }
   catch (e) { console.error(e); }
   return page("Done", `<p>Your private repositories now show in <b>${html(ok.title)}</b>. You can close this page.</p>
 <p class="quiet">To take it back: /private off in that chat, or uninstall the app on GitHub, which stops it everywhere.</p>`);
