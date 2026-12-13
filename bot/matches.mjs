@@ -25,7 +25,8 @@ const short = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { week
 const sender = (list, from) => from?.username && list.find(p => p.tg && same(p.tg, from.username));
 // A player named by their GitHub or Telegram username
 const named = (list, s) => list.find(p => same(p.name, clean(s)) || (p.tg && same(p.tg, s.replace(/^@/, ""))));
-// The chat's matches, without any nobody accepted in time (the hourly job says so in the chat)
+// The chat's matches, without any nobody accepted in time. Those stay saved until the hourly job has said in the chat
+// that they're off, so the commands save the whole list, not just these.
 const live = (data, at) => data.list.filter(m => m.on || at - m.asked <= ACCEPT_MS);
 
 const USAGE = "Start a match with /vs <i>player</i>, and optionally how long, when it starts and what's riding on it: /vs ben 2w tomorrow for loser buys coffee. Lengths: 5d, 2w, 1m. Starts: today, tomorrow (the default) or monday.";
@@ -73,7 +74,7 @@ async function vs({ chat, args, from, store }) {
     id: data.next, by: me.name, players: [me.name, ...them.map(p => p.name)], accepted: [me.name],
     start, end: shift(start, length - 1), stake, asked: at, on: false,
   };
-  await store.saveMatches(chat, { next: data.next + 1, list: [...going, m] });
+  await store.saveMatches(chat, { next: data.next + 1, list: [...data.list, m] });
   return [`${b(me.name)} challenges ${them.map(p => b(p.name)).join(" and ")}: ${lengthOf(length)}, ${short(m.start)} to ${short(m.end)}${stake ? `, for ${html(stake)}` : ""}.`,
     "", `${them.map(ping).join(" ")}: /accept ${m.id} to play, or /decline ${m.id}. It's off if not everyone accepts within a day.`].join("\n");
 }
@@ -82,12 +83,12 @@ async function vs({ chat, args, from, store }) {
 async function pick({ chat, args, from, store }, waiting) {
   const list = await store.players(chat), me = sender(list, from);
   if (!me) return { error: "Join with /iam <i>your GitHub username</i> first, so the bot knows which player you are." };
-  const data = await store.matches(chat), at = Date.now(), going = live(data, at);
+  const data = await store.matches(chat), going = live(data, Date.now());
   const mine = going.filter(m => m.players.includes(me.name) && waiting(m, me));
   const id = args[0] && +args[0].replace(/^#/, "");
   const m = id ? mine.find(x => x.id === id) : mine.length === 1 ? mine[0] : null;
   if (!m) return { error: id ? `There's no match #${id} for you to ${waiting.verb}. /matches lists them.` : mine.length ? `Which one? ${mine.map(x => `/${waiting.verb} ${x.id}`).join(", ")}` : `${waiting.none} /matches lists the chat's matches.` };
-  return { me, m, data: { ...data, list: going }, at };
+  return { me, m, data };
 }
 
 // Which of a player's matches each command can act on, and what to say when there are none

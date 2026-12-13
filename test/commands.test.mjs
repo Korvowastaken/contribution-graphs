@@ -159,6 +159,10 @@ test("a match: challenged with /vs, accepted or declined, listed with /matches, 
   const listed = await say(-1, "/matches");
   assert.match(listed, /Match #1/);
   assert.doesNotMatch(listed, /Match #5/);
+  // ...but stays saved through other commands, for the hourly job to say it's off
+  await say(-1, "/vs torvalds 3d");
+  await say(-1, "/accept 6", linus);
+  assert.deepEqual((await store.matches(-1)).list.map(m => m.id), [1, 4, 5, 6]);
 });
 
 test("a supergroup's new ID takes everything over; a chat the bot left is forgotten", async () => {
