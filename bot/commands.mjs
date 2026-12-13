@@ -91,7 +91,7 @@ async function site({ chat, store }) {
 // The commands, with how to use them and what they're for (also Telegram's command menu, in this order). The
 // scoreboards answer from the chat's players; the rest set the chat up.
 const BOARDS = {
-  today: ["", "Who has what in today", todayBoard],
+  today: ["", "Who has what in today, and in which repositories", todayBoard],
   week: ["", "This week so far, Monday to today", weekBoard],
   month: ["", "This month so far", monthBoard],
   streaks: ["", "Everyone's streak, frozen or not, and their best", streakBoard],
@@ -120,10 +120,10 @@ export const help = () => [
   "",
   ...Object.entries(BOARDS).map(line),
   "",
-  "<b>Matches</b>: race anyone here over the days you pick, by contributions.",
+  "<b>Matches</b>: race anyone here over the days you pick, by contributions. Everyone challenged has a day to /accept.",
   ...Object.entries(MATCH_COMMANDS).map(line),
   "",
-  "Every day at 9am: yesterday's scoreboard (on Mondays, who won the week, and on the 1st, last month's champion). At 6pm: a reminder for anyone with nothing in yet. At 11pm: how the day went, with a last call. And news as it happens: a frozen streak thawing, streak milestones, records, a new leader for the week.",
+  "Every day at 9am: yesterday's scoreboard and how each match stands (on Mondays, who won the week; on the 1st, last month's champion; and the result of any match that just ended). At 6pm: a reminder for anyone with nothing in yet. At 11pm: how the day went and which repositories it went to, with a last call. And news as it happens: a frozen streak thawing, streak milestones, records, a new leader for the week.",
   "",
   SITE,
 ].join("\n");
