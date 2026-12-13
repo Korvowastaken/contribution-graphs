@@ -1,17 +1,19 @@
-// Which public repositories a player committed to on a day, for the calendar's selected day (calendar.js), from the
-// site's /api/repos (api/repos.js), which reads their GitHub profile. Asked for only when a day is selected, and kept:
-// a day that's over for a while, for good; today and yesterday, which can still change, for a couple of minutes.
-// Served without Vercel (a plain static server) there's no /api, so the details just go without.
+// Which public repositories a player committed to on a day, for the selected day's details under the calendar
+// (day.js), from the site's /api/repos (api/repos.js), which reads their GitHub profile. Asked for only once the
+// details are open, and kept: a day that's over for a while, for good; today and yesterday, which can still change, for
+// a couple of minutes. Served without Vercel (a plain static server) there's no /api, so the details say they couldn't
+// load.
 
-const kept = new Map(); // "name|date" → { at, data: { repos, private } or null while loading, failed }
+const kept = new Map(); // "name|date" → { at, data: { repos, private } or null until loaded, loading, failed }
 const FRESH_MS = 2 * 60e3;
 
 const key = (name, date) => `${name.toLowerCase()}|${date}`;
 // A day GitHub may still add to: today or yesterday in UTC, GitHub's days
 const recent = date => date >= new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 
-// { repos: [{ name, commits }], private } once loaded, or null while it's loading or if it couldn't be
-export const reposOf = (name, date) => kept.get(key(name, date))?.data ?? null;
+// How a player's day stands: { data: { repos: [{ name, commits }], private } once loaded (else null), loading, failed },
+// or undefined before it's been asked for
+export const reposFor = (name, date) => kept.get(key(name, date));
 
 // Makes sure the player's day is here or on the way; onLoaded runs when it arrives
 export function loadRepos(name, date, onLoaded) {
