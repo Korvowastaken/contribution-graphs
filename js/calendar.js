@@ -7,6 +7,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 import { githubDayStarts } from "./dates.js";
 import { ICONS } from "./icons.js";
 import { initMenu, CARET } from "./menu.js";
+import { loadRepos, reposOf, reposLines } from "./repos.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -64,7 +65,7 @@ function page(back, sides) {
       if (!c && mark) return dot(`none ice ${mark}`, date, u.name, when, `nothing · ${ICE[mark](ice[side])}`, side);
       if (!c) return dot("none", date, u.name, when, "nothing", side);
       const p = points(c);
-      return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: ${shade(colors[side], p)}`);
+      return dot("", date, u.name, when, `${plural(c, "contribution")} · ${p} pt${p === 1 ? "" : "s"}`, side, `background: ${shade(colors[side], p)}`, true);
     }).join(""));
 
     const [a, b] = week;
@@ -111,8 +112,10 @@ function champion(back) {
 // A day: hover, tap or tab to it and its details show, on both players' sides at once; click it to keep them
 // showing (see initCalendar). The details open toward the middle of the page so they never run off the screen,
 // above the circle on the left player's side and below it on the right's, so the two pairs never cover each other.
-function dot(kind, date, name, when, detail, side, style = "") {
-  return `<span class="cal-day"><button type="button" class="cal-dot${kind ? " " + kind : ""}" data-date="${date}" aria-pressed="false" aria-label="${name}, ${when}: ${detail}"${style ? ` style="${style}"` : ""}><span class="cal-tip ${side ? "below at-end" : "above at-start"}" aria-hidden="true"><b>${when}</b><span>${detail}</span></span></button></span>`;
+// A day with contributions (worked) has room in its details for the repositories they went to (see showRepos).
+function dot(kind, date, name, when, detail, side, style = "", worked = false) {
+  const label = `${name}, ${when}: ${detail}`;
+  return `<span class="cal-day"><button type="button" class="cal-dot${kind ? " " + kind : ""}" data-date="${date}"${worked ? ` data-name="${name}" data-label="${label}"` : ""} aria-pressed="false" aria-label="${label}"${style ? ` style="${style}"` : ""}><span class="cal-tip ${side ? "below at-end" : "above at-start"}" aria-hidden="true"><b>${when}</b><span>${detail}</span>${worked ? `<span class="cal-repos"></span>` : ""}</span></button></span>`;
 }
 
 // A player's calendar tab: their name (a picker when there are more players to choose from), streak and today
@@ -260,6 +263,17 @@ function showSelected() {
     d.classList.toggle("selected", on);
     d.setAttribute("aria-pressed", on);
   });
+  for (const d of $("cal").querySelectorAll(".cal-dot.selected[data-name]")) loadRepos(d.dataset.name, d.dataset.date, showRepos);
+  showRepos();
+}
+
+// The selected day's repositories, in each player's details, as they arrive (repos.js); screen readers hear them too
+function showRepos() {
+  for (const d of $("cal").querySelectorAll(".cal-dot.selected[data-name]")) {
+    const data = reposOf(d.dataset.name, d.dataset.date), lines = data ? reposLines(d.dataset.name, data) : [];
+    d.querySelector(".cal-repos").replaceChildren(...lines.map(text => Object.assign(document.createElement("span"), { textContent: text })));
+    d.setAttribute("aria-label", d.dataset.label + (lines.length ? `. ${lines.join(", ")}` : ""));
+  }
 }
 const select = date => { selected = date; showSelected(); };
 

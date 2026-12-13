@@ -253,6 +253,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 40px max(20px, env(safe-area-
   font-size: 12px; letter-spacing: 0.06em; color: var(--ink-strong); pointer-events: none;
 }
 .cal-tip b { font-style: normal; font-weight: 600; }
+/* A selected day's repositories (repos.js), under a rule: as their names are written, not in capitals */
+.cal-repos { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--rule); font-size: 11px; text-transform: none; letter-spacing: 0.03em; color: var(--ink); overflow-wrap: anywhere; }
+.cal-repos:empty { display: none; }
 .cal-tip.above { bottom: calc(100% + 8px); }
 .cal-tip.below { top: calc(100% + 8px); }
 .cal-tip.at-start { left: 0; }
