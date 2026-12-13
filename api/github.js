@@ -40,8 +40,8 @@ export function makeHandlers({ store = database, send = telegram, github = fetch
   return { GET: request => answer(request, github), POST: request => confirm(request, store, send) };
 }
 const handlers = makeHandlers();
-export const GET = request => handlers.GET(request);
-export const POST = request => handlers.POST(request);
+export function GET(request) { return handlers.GET(request); }
+export function POST(request) { return handlers.POST(request); }
 
 async function answer(request, github) {
   if (!appConfigured()) return notSetUp();
