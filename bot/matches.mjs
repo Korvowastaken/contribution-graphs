@@ -86,13 +86,15 @@ async function pick({ chat, args, from, store }, waiting) {
   const mine = going.filter(m => m.players.includes(me.name) && waiting(m, me));
   const id = args[0] && +args[0].replace(/^#/, "");
   const m = id ? mine.find(x => x.id === id) : mine.length === 1 ? mine[0] : null;
-  if (!m) return { error: id ? `There's no match #${id} for you there. /matches lists them.` : mine.length ? `Which one? ${mine.map(x => `/${waiting.verb} ${x.id}`).join(", ")}` : "Nothing's waiting on you. /matches lists the chat's matches." };
+  if (!m) return { error: id ? `There's no match #${id} for you to ${waiting.verb}. /matches lists them.` : mine.length ? `Which one? ${mine.map(x => `/${waiting.verb} ${x.id}`).join(", ")}` : `${waiting.none} /matches lists the chat's matches.` };
   return { me, m, data: { ...data, list: going }, at };
 }
 
-const toAccept = Object.assign((m, me) => !m.on && !m.accepted.includes(me.name), { verb: "accept" });
-const toDecline = Object.assign((m, me) => !m.on && !m.accepted.includes(me.name), { verb: "decline" });
-const toCancel = Object.assign((m, me) => m.by === me.name, { verb: "cancel" });
+// Which of a player's matches each command can act on, and what to say when there are none
+const waitingOn = (m, me) => !m.on && !m.accepted.includes(me.name);
+const toAccept = Object.assign(waitingOn, { verb: "accept", none: "No match is waiting for you to accept." });
+const toDecline = Object.assign((m, me) => waitingOn(m, me), { verb: "decline", none: "No match is waiting for you to decline." });
+const toCancel = Object.assign((m, me) => m.by === me.name, { verb: "cancel", none: "You haven't started a match that's waiting or going." });
 
 async function accept(ctx) {
   const { error, me, m, data } = await pick(ctx, toAccept);

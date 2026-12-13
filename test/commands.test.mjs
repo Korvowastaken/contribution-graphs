@@ -152,7 +152,7 @@ test("a match: challenged with /vs, accepted or declined, listed with /matches, 
   const asked = await say(-1, "/vs @linus_t 2w for coffee");
   assert.match(asked, /^<b>octocat<\/b> challenges <b>torvalds<\/b>: 2 weeks, .+, for coffee\./);
   assert.match(asked, /@linus_t: \/accept 1 to play, or \/decline 1/);
-  assert.match(await say(-1, "/accept"), /Nothing's waiting on you/);
+  assert.match(await say(-1, "/accept"), /No match is waiting for you to accept/);
   assert.match(await say(-1, "/matches"), /Waiting for torvalds to \/accept 1/);
   assert.match(await say(-1, "/accept", linus), /^Match #1, for coffee is on: <b>octocat<\/b> vs <b>torvalds<\/b>/);
   assert.match(await say(-1, "/matches"), /Starts tomorrow/);
@@ -165,7 +165,7 @@ test("a match: challenged with /vs, accepted or declined, listed with /matches, 
   assert.match(await say(-1, "/accept", linus), /^Which one\? \/accept 3, \/accept 4/);
   assert.match(await say(-1, "/accept 4", linus), /^Match #4 is on/);
   assert.match(await say(-1, "/decline 3", linus), /^<b>torvalds<\/b> declined, so Match #3 is off\./);
-  assert.match(await say(-1, "/cancel 2", linus), /Nothing's waiting on you|no match #2 for you/);
+  assert.match(await say(-1, "/cancel 2", linus), /no match #2 for you to cancel/);
   assert.match(await say(-1, "/cancel 2"), /^Match #2 is called off\./);
   assert.deepEqual((await store.matches(-1)).list.map(m => m.id), [1, 4]);
 
