@@ -6,8 +6,9 @@ you flip through month by month, with this year's trend underneath.
 ## What's on the page
 
 - **The calendar.** Two players face each other, one month per page. Each circle is a day, darker the more was
-  done. Hover or tap a day to see the numbers for both players; click it to keep them showing, along with the public
-  repositories each committed to that day and how much went to private ones. The score for each
+  done. Hover or tap a day to see the numbers for both players; click it to keep them showing. A line under the
+  calendar then offers **Details**: the public repositories each committed to that day, and how much went to private
+  ones. It stays open or closed the way it was last left on that device. The score for each
   week sits between the two, and ‹ › turn the page. A month that's over shows its winner, the top score of all the players,
   kept the way picked in **Score by**: the month's score underlined in their color, with a crown. (The bot's monthly
   post always counts contributions.)
@@ -226,7 +227,8 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `js/icons.js` | The badges' line icons |
 | `js/board.js` | The standings: everyone ranked by week, month or year |
 | `js/history.js` | Past years for the standings, loaded when asked for and kept in the browser |
-| `js/repos.js` | A selected day's repositories, loaded when it's picked |
+| `js/day.js` | The selected day's Details line under the calendar |
+| `js/repos.js` | A day's repositories, loaded when the Details are opened |
 | `bot/game.mjs` | The Telegram bot's numbers and messages |
 | `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
 | `bot/commands.mjs` | The bot's answers to /iam, /addplayer, /today and the rest |
