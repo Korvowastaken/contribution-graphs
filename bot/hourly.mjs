@@ -27,6 +27,7 @@ import { now, fetchDays, withRepos, reminder, dayEnd, morning, weekResult, month
 import { shift, weekOf } from "../js/dates.js";
 import { send, chats as recentChats } from "./telegram.mjs";
 import { store } from "./store.mjs";
+import { withPrivate } from "./private.mjs";
 
 const MORNING = 9, MORNING_UNTIL = 12;            // a scoreboard that missed the morning isn't sent late in the day
 const DAY_END = 23;
@@ -128,7 +129,10 @@ async function run({ id, list, tz }) {
   if (slot !== undefined) {
     if (state.reminded?.date !== today) state.reminded = { date: today, hours: [] };
     if (!state.reminded.hours.includes(slot)) {
-      await post(slot === DAY_END ? dayEnd(await withRepos(players, today), today) : reminder(players, today, hour));
+      // The day's end names where the day went: public repositories, and private ones if this chat was allowed them
+      await post(slot === DAY_END
+        ? dayEnd(await withPrivate(await withRepos(players, today), id, today, store), today)
+        : reminder(players, today, hour));
       state.reminded.hours = EVENING.filter(h => h <= slot);
       await save();
     }

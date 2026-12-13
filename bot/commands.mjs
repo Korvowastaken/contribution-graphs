@@ -4,6 +4,7 @@
 import { USERNAME, SITE } from "../js/config.js";
 import { now, fetchDays, html, todayBoard, weekBoard, monthBoard, streakBoard, morning, weekResult, monthResult, withRepos } from "./game.mjs";
 import { MATCH_COMMANDS } from "./matches.mjs";
+import { privateCommand, withPrivate } from "./private.mjs";
 import { send, me } from "./telegram.mjs";
 import { store as database, configured } from "./store.mjs";
 
@@ -105,6 +106,7 @@ const SETUP = {
   removeplayer: ["<github>", "Take a player out", removePlayer],
   timezone: ["[zone]", "This chat's time zone, or change it", timezone],
   site: ["", "This chat's players on the calendar page", site],
+  private: ["[off]", "Show your private repositories' names in this chat only, or stop", privateCommand],
 };
 export const COMMANDS = { ...SETUP, ...BOARDS, ...MATCH_COMMANDS, help: ["", "What the bot does"] };
 
@@ -139,10 +141,10 @@ async function cachedDays(name) {
 
 // One command in one chat → the reply. store and days (a GitHub user's year: Map, or null for no such user) are the
 // database and the contribution data, or stand-ins for the tests.
-export async function answer({ chat, command, args = [], from }, { store = database, days = cachedDays } = {}) {
+export async function answer({ chat, title, command, args = [], from }, { store = database, days = cachedDays } = {}) {
   if (command === "help") return help();
   const own = SETUP[command] ?? MATCH_COMMANDS[command];
-  if (own) return own[2]({ chat, args, from, store, days });
+  if (own) return own[2]({ chat, title, args, from, store, days });
   const list = await store.players(chat);
   if (!list.length) return NO_PLAYERS;
   const tz = await store.timeZone(chat);
@@ -150,8 +152,9 @@ export async function answer({ chat, command, args = [], from }, { store = datab
   try { players = await Promise.all(list.map(async p => ({ ...p, days: (await days(p.name)) ?? new Map() }))); }
   catch (e) { console.error(e); return "Couldn't reach GitHub's numbers just now. Try again in a minute."; }
   const { today } = now(tz);
-  // /today says where the day's work went; Telegram is waiting for the answer, so GitHub gets only a few seconds
-  if (command === "today") players = await withRepos(players, today, 5e3);
+  // /today says where the day's work went, private repositories too where allowed; Telegram is waiting for the
+  // answer, so GitHub gets only a few seconds for each
+  if (command === "today") players = await withPrivate(await withRepos(players, today, 5e3), chat, today, store, { ms: 5e3 });
   return BOARDS[command][2](players, today, tz);
 }
 
@@ -182,5 +185,5 @@ export async function handle(update) {
   if (!cmd || !COMMANDS[cmd.command]) return;
   const reply = text => send(text, msg.chat.id, { reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } });
   if (!configured() && cmd.command !== "help") return reply("This bot can't remember players yet: its database isn't set up (see the README).");
-  return reply(await answer({ chat: msg.chat.id, ...cmd, from: msg.from }));
+  return reply(await answer({ chat: msg.chat.id, title: msg.chat.title, ...cmd, from: msg.from }));
 }

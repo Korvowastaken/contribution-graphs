@@ -27,13 +27,14 @@ export function loadRepos(name, date, onLoaded) {
 
 // The day's repositories in a few words each: the name without the player's own account in front of it, and the
 // commits; then how much went to private ones. At most three repositories, then how many more. Shared with the bot
-// (bot/game.mjs), which puts a space rather than a dot between a name and its commits.
+// (bot/game.mjs), which puts a space rather than a dot between a name and its commits, and which can also have
+// private repositories by name (marked private: true, only in the chats the player allowed; see bot/private.mjs).
 export function reposLines(player, { repos, private: hidden }, between = " · ") {
   const shown = repos.slice(0, 3).map(r => {
     const [owner, repo] = r.name.split("/");
-    return `${owner.toLowerCase() === player.toLowerCase() ? repo : r.name}${between}${r.commits}`;
+    return `${owner.toLowerCase() === player.toLowerCase() ? repo : r.name}${r.private ? " (private)" : ""}${between}${r.commits}`;
   });
   if (repos.length > 3) shown.push(`${repos.length - 3} more`);
-  if (hidden) shown.push(`${hidden} private`);
+  if (hidden) shown.push(`${hidden} ${repos.some(r => r.private) ? "more " : ""}private`);
   return shown;
 }
