@@ -27,8 +27,9 @@ if (!secret) {
 }
 
 const url = `${arg.replace(/\/+$/, "")}/api/telegram`;
-// my_chat_member: the bot joining a chat (it says hello) or being taken out (it forgets the chat)
-await call("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "edited_message", "my_chat_member"] });
+// my_chat_member: the bot joining a chat (it says hello) or being taken out (it forgets the chat); callback_query:
+// a button pressed under one of its messages
+await call("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "edited_message", "my_chat_member", "callback_query"] });
 await call("setMyCommands", { commands: Object.entries(COMMANDS).map(([command, [, description]]) => ({ command, description })) });
 const info = await call("getWebhookInfo");
 console.log(`@${(await me()).username} now answers at ${info.url}`);

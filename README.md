@@ -77,11 +77,11 @@ Anyone in the chat can use any of these:
 | --- | --- |
 | `/iam <github>` | Join as that GitHub user. The bot pings you by your Telegram username |
 | `/addplayer <github> [@telegram]` | Add someone, with their Telegram username to ping them. For a player already in, it changes who to ping |
-| `/removeplayer <github>` | Take someone out |
+| `/removeplayer [github]` | Take someone out. On its own, it offers a button for each player, then asks to make sure |
 | `/players` | Who's playing in this chat, with a link to them on the calendar page |
 | `/timezone [zone]` | The chat's time zone, or change it, such as `/timezone Europe/Berlin`. New chats start on `TIME_ZONE` in `js/config.js` |
 | `/site` | The calendar page with this chat's players |
-| `/private [off]` | Show the names of your private repositories in this chat, and only this one (see below), or stop |
+| `/private [off]` | Show the names of your private repositories in this chat, and only this one (see below), or stop. Comes with an **Allow in this chat** button, and messages about it have a **Stop showing** button |
 | `/today` | Who has what in today, and which repositories it went to |
 | `/week` | This week so far, Monday to today, and who leads |
 | `/month` | This month so far, with each player's active days |
@@ -98,9 +98,9 @@ contributions.
 
 | Command | Answer |
 | --- | --- |
-| `/vs <player> [length] [start] [for stake]` | Challenge one or more players, by GitHub or Telegram username: `/vs ben 2w tomorrow for loser buys coffee`. The length is in days, weeks or months (`5d`, `2w`, `1m` for 30 days), 1 week if left out, up to 92 days. It starts `today`, `tomorrow` (the default) or next `monday` |
-| `/accept [match]` | Join a match you've been challenged to. The number is needed only when several are waiting on you |
-| `/decline [match]` | Turn one down, which calls it off |
+| `/vs [player] [length] [start] [for stake]` | On its own: buttons to pick who to challenge, for how long and from when. Or all in one go, with one or more players, by GitHub or Telegram username: `/vs ben 2w tomorrow for loser buys coffee`. The length is in days, weeks or months (`5d`, `2w`, `1m` for 30 days), 1 week if left out, up to 92 days. It starts `today`, `tomorrow` (the default) or next `monday` |
+| `/accept [match]` | Join a match you've been challenged to, or press **Accept** on the challenge. The number is needed only when several are waiting on you |
+| `/decline [match]` | Turn one down, which calls it off, or press **Decline** (which, pressed by whoever started it, calls it off too) |
 | `/matches` | The chat's matches: who's waiting to accept, and the standings of those going |
 | `/cancel <match>` | Call off a match you started |
 
@@ -147,7 +147,8 @@ time zone and record of what was posted in an [Upstash](https://upstash.com) Red
 4. On the Vercel project, under Settings > Environment Variables, add `TELEGRAM_BOT_TOKEN` and
    `TELEGRAM_WEBHOOK_SECRET`, then redeploy.
 5. Point the bot at it: `TELEGRAM_BOT_TOKEN=<token> TELEGRAM_WEBHOOK_SECRET=<secret> node bot/setup.mjs https://<the-site>.vercel.app`.
-   That also fills in the command menu people see when they type `/`.
+   That also fills in the command menu people see when they type `/`, and lets the bot hear its buttons being pressed.
+   Run it again after an update that adds commands or buttons.
 6. For the hourly posts, in the GitHub repo under Settings > Secrets and variables > Actions, add the repository
    variable `UPSTASH_REDIS_REST_URL` (the database's REST URL) and the repository secrets `UPSTASH_REDIS_REST_TOKEN`
    (its REST token) and `TELEGRAM_BOT_TOKEN`. Without the variable the job is skipped, so a copy of the repo never
@@ -236,6 +237,7 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `bot/store.mjs` | Each chat's players, time zone and what the bot has posted there, in the database |
 | `bot/setup.mjs` | Points the bot at the deployed site, once |
 | `bot/telegram.mjs` | Talking to Telegram |
+| `bot/keyboard.mjs` | The buttons under the bot's messages |
 | `bot/private.mjs` | /private: private repositories' names, in the chats each player allows |
 | `bot/githubapp.mjs` | The GitHub App: reading private commits, and checking who someone is on GitHub |
 | `api/telegram.js` | The Vercel function Telegram sends messages to |

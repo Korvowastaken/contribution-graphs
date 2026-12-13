@@ -12,7 +12,7 @@ process.env.GH_APP_SLUG = "test-app";
 process.env.GH_APP_CLIENT_ID = "client";
 process.env.GH_APP_CLIENT_SECRET = "secret";
 process.env.GH_APP_PRIVATE_KEY = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
-const { answer } = await import("../bot/commands.mjs");
+const { answer, press } = await import("../bot/commands.mjs");
 const { withPrivate } = await import("../bot/private.mjs");
 const { makeHandlers } = await import("../api/github.js");
 const { seal, unseal } = await import("../bot/githubapp.mjs");
@@ -39,26 +39,29 @@ function fakeGitHub({ installed = true } = {}) {
 async function setup() {
   const store = makeStore(fakeRedis());
   const days = async () => new Map([[DAY, 9]]);
-  const say = (chat, text, from = SAM, title = `Chat ${chat}`) => {
+  // The reply as { text, buttons }, or just its text
+  const ask = (chat, text, from = SAM, title = `Chat ${chat}`) => {
     const [command, ...args] = text.slice(1).split(/\s+/);
-    return answer({ chat, title, command, args, from }, { store, days });
+    return answer({ chat, title, command, args, from }, { store, days }).then(r => (typeof r === "string" ? { text: r } : r));
   };
+  const say = (...a) => ask(...a).then(r => r.text);
+  const tap = (chat, data, from = SAM) => press({ chat, from, data }, { store, days });
   await say(-1, "/iam ana");
   await say(-2, "/iam ana");
   const ana = { name: "ana", tg: "sam_tg", days: new Map([[DAY, 9]]), repos: { repos: [{ name: "ana/site", commits: 4 }], private: 5 } };
-  return { store, say, ana };
+  return { store, say, ask, tap, ana };
 }
 
 test("/private needs a player who joined, and an app that's set up; its link is for that player and chat", async () => {
-  const { say } = await setup();
+  const { say, ask } = await setup();
   assert.match(await say(-1, "/private", { first_name: "Kim", username: "kim_tg" }), /^Join with \/iam/);
   const slug = process.env.GH_APP_SLUG;
   delete process.env.GH_APP_SLUG;
   assert.match(await say(-1, "/private"), /aren't set up/);
   process.env.GH_APP_SLUG = slug;
-  const text = await say(-1, "/private", SAM, "The Team");
-  const href = text.match(/<a href="([^"]+)">Allow it in this chat<\/a>/)[1].replace(/&amp;/g, "&");
-  const url = new URL(href);
+  const { buttons: [[allow]] } = await ask(-1, "/private", SAM, "The Team");
+  assert.deepEqual([allow.text, allow.style], ["Allow in this chat", "success"]);
+  const url = new URL(allow.url);
   assert.equal(url.origin + url.pathname, "https://github.com/login/oauth/authorize");
   assert.equal(url.searchParams.get("client_id"), "client");
   const link = unseal(url.searchParams.get("state"));
@@ -79,9 +82,16 @@ test("allowed in one chat, private repositories show there and nowhere else", as
 });
 
 test("taken back by /private off, by taking the player out, and when the bot leaves; a new group ID keeps it", async () => {
-  const { store, say } = await setup();
+  const { store, say, ask, tap } = await setup();
   await store.allowPrivate(-1, "ana");
-  assert.match(await say(-1, "/private"), /already show here/);
+  const shown = await ask(-1, "/private");
+  assert.match(shown.text, /already show here/);
+  assert.deepEqual(shown.buttons, [[{ text: "Stop showing", callback_data: "p:o:ana", style: "danger" }]]);
+  // The Stop showing button: only for that player
+  assert.deepEqual(await tap(-1, "p:o:ana", { first_name: "Kim", username: "kim_tg" }), { toast: "Only ana can stop this." });
+  assert.deepEqual(await tap(-1, "p:o:ana"), { toast: "Stopped.", edit: { text: "<b>ana</b>'s private repositories no longer show here." } });
+  assert.deepEqual(await store.privateNames(-1), []);
+  await store.allowPrivate(-1, "ana");
   assert.match(await say(-1, "/private off"), /no longer show here/);
   assert.match(await say(-1, "/private off"), /weren't showing here/);
   assert.deepEqual(await store.privateNames(-1), []);
@@ -101,7 +111,7 @@ test("taken back by /private off, by taking the player out, and when the bot lea
 test("the confirmation goes through only for that player, signed in on GitHub, and only for that chat", async () => {
   const { store } = await setup();
   const sent = [];
-  const { GET, POST } = makeHandlers({ store, send: async (text, chat) => sent.push({ chat, text }), github: fakeGitHub() });
+  const { GET, POST } = makeHandlers({ store, send: async (text, chat, extra) => sent.push({ chat, text, buttons: extra.reply_markup.inline_keyboard }), github: fakeGitHub() });
   const get = (code, state) => GET(new Request(`https://site/api/github?${new URLSearchParams({ ...(code && { code }), ...(state && { state }) })}`));
   const post = confirm => POST(new Request("https://site/api/github", { method: "POST", body: new URLSearchParams({ confirm }) }));
   const state = seal({ chat: -1, title: "The Team", player: "ana" }, 60e3);
@@ -120,7 +130,7 @@ test("the confirmation goes through only for that player, signed in on GitHub, a
   assert.match(await (await post(confirm)).text(), /now show in <b>The Team<\/b>/);
   assert.deepEqual(await store.privateNames(-1), ["ana"]);
   assert.deepEqual(await store.privateNames(-2), []);
-  assert.deepEqual(sent, [{ chat: -1, text: "<b>ana</b>'s private repositories now show in this chat. /private off stops it." }]);
+  assert.deepEqual(sent, [{ chat: -1, text: "<b>ana</b>'s private repositories now show in this chat.", buttons: [[{ text: "Stop showing", callback_data: "p:o:ana", style: "danger" }]] }]);
 
   // Taken out of the chat since: the old confirmation doesn't bring it back
   await store.stopPrivate(-1, "ana");

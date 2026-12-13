@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeStore } from "../bot/store.mjs";
-import { answer, MAX_PLAYERS } from "../bot/commands.mjs";
+import { answer, press, MAX_PLAYERS } from "../bot/commands.mjs";
 import { parseMatch } from "../bot/matches.mjs";
 import { TIME_ZONE } from "../js/config.js";
 import { fakeRedis } from "./fake-redis.mjs";
@@ -12,14 +12,22 @@ import { fakeRedis } from "./fake-redis.mjs";
 // GitHub as far as these tests go: who exists, with a year of nothing
 const GITHUB = ["octocat", "torvalds", "SammyG02"];
 const days = async name => (GITHUB.some(n => n.toLowerCase() === name.toLowerCase()) ? new Map() : null);
+const SAM = { id: 1, first_name: "Sam", username: "sam_tg" };
 const setup = () => {
   const store = makeStore(fakeRedis());
-  const say = (chat, text, from = { first_name: "Sam", username: "sam_tg" }) => {
+  // The reply, with its buttons if it has any: { text, buttons }
+  const ask = (chat, text, from = SAM) => {
     const [command, ...args] = text.slice(1).split(/\s+/);
-    return answer({ chat, command, args, from }, { store, days });
+    return answer({ chat, command, args, from }, { store, days }).then(r => (typeof r === "string" ? { text: r } : r));
   };
-  return { store, say };
+  // Just its text
+  const say = (...a) => ask(...a).then(r => r.text);
+  // A button pressed, by its data
+  const tap = (chat, data, from = SAM) => press({ chat, from, data }, { store, days });
+  return { store, say, ask, tap };
 };
+// The data of each button in a reply, row by row
+const datas = r => r.buttons.map(row => row.map(x => x.callback_data ?? x.url));
 
 test("a new chat has no players, and the scoreboards say how to add some", async () => {
   const { say } = setup();
@@ -124,7 +132,6 @@ test("a match: challenged with /vs, accepted or declined, listed with /matches, 
   await say(-1, "/iam octocat"); // Sam, as @sam_tg
   await say(-1, "/addplayer torvalds @linus_t");
   await say(-1, "/addplayer SammyG02");
-  assert.match(await say(-1, "/vs"), /^Start a match with \/vs/);
   assert.match(await say(-1, "/vs torvalds", { first_name: "Kim", username: "kim_tg" }), /^Join with \/iam/);
   assert.match(await say(-1, "/vs nobody-here"), /<b>nobody-here<\/b> isn't playing here/);
   assert.match(await say(-1, "/vs octocat"), /You're in it already/);
@@ -133,7 +140,7 @@ test("a match: challenged with /vs, accepted or declined, listed with /matches, 
 
   const asked = await say(-1, "/vs @linus_t 2w for coffee");
   assert.match(asked, /^<b>octocat<\/b> challenges <b>torvalds<\/b>: 2 weeks, .+, for coffee\./);
-  assert.match(asked, /@linus_t: \/accept 1 to play, or \/decline 1/);
+  assert.match(asked, /@linus_t: accept or decline within a day/);
   assert.match(await say(-1, "/accept"), /No match is waiting for you to accept/);
   assert.match(await say(-1, "/matches"), /Waiting for torvalds to \/accept 1/);
   assert.match(await say(-1, "/accept", linus), /^Match #1, for coffee is on: <b>octocat<\/b> vs <b>torvalds<\/b>/);
@@ -179,4 +186,97 @@ test("a supergroup's new ID takes everything over; a chat the bot left is forgot
   await store.forget(-100);
   assert.deepEqual(await store.chats(), []);
   assert.equal(await store.timeZone(-100), TIME_ZONE);
+});
+
+// Buttons under the bot's messages
+
+const LINUS = { id: 2, first_name: "Linus", username: "linus_t" }, KIM = { id: 3, first_name: "Kim", username: "kim_tg" };
+async function threePlayers() {
+  const s = setup();
+  await s.say(-1, "/iam octocat"); // Sam
+  await s.say(-1, "/addplayer torvalds @linus_t");
+  await s.say(-1, "/addplayer SammyG02 @kim_tg");
+  return s;
+}
+
+test("a challenge has Accept and Decline, for the players in it only, and shows where it stands", async () => {
+  const { store, ask, tap } = await threePlayers();
+  const asked = await ask(-1, "/vs torvalds 2w");
+  assert.deepEqual(datas(asked), [["m:a:1", "m:d:1"]]);
+  assert.deepEqual(asked.buttons[0].map(x => x.style), ["success", "danger"]);
+
+  assert.deepEqual(await tap(-1, "m:a:1", KIM), { toast: "This challenge isn't for you." });
+  assert.deepEqual((await tap(-1, "m:a:1")).toast, "You're in already. Waiting for the others.");
+  const on = await tap(-1, "m:a:1", LINUS);
+  assert.equal(on.toast, "The match is on. Good luck!");
+  assert.match(on.edit.text, /^<b>octocat<\/b> challenges <b>torvalds<\/b>: 2 weeks, .+\.\n\nMatch #1 is on\. Good luck\.$/);
+  assert.equal(on.edit.buttons, undefined);
+  assert.equal((await store.matches(-1)).list[0].on, true);
+  // Pressed again later: nothing changes, and the buttons go
+  assert.equal((await tap(-1, "m:d:1", LINUS)).toast, "Match #1 is already on.");
+
+  // Declining calls it off; so does the one who started it pressing Decline
+  await ask(-1, "/vs torvalds");
+  assert.deepEqual(await tap(-1, "m:d:2", LINUS), { edit: { text: "<b>torvalds</b> declined, so Match #2 is off." } });
+  await ask(-1, "/vs torvalds");
+  assert.deepEqual(await tap(-1, "m:d:3"), { edit: { text: "<b>octocat</b> called off Match #3." } });
+  assert.deepEqual(await tap(-1, "m:a:3", LINUS), { toast: "That match is over or called off.", edit: null });
+  assert.deepEqual((await store.matches(-1)).list.map(m => m.id), [1]);
+});
+
+test("a group challenge shows who's in so far, and keeps its buttons until everyone has answered", async () => {
+  const { tap, ask } = await threePlayers();
+  await ask(-1, "/vs torvalds SammyG02");
+  const half = await tap(-1, "m:a:1", LINUS);
+  assert.equal(half.toast, "You're in.");
+  assert.match(half.edit.text, /<b>torvalds<\/b> is in\. @kim_tg: accept or decline within a day/);
+  assert.deepEqual(datas(half.edit), [["m:a:1", "m:d:1"]]);
+  assert.match((await tap(-1, "m:a:1", KIM)).edit.text, /Match #1 is on/);
+});
+
+test("/vs on its own picks the opponent, the length and the start with buttons, for whoever started it", async () => {
+  const { store, ask, tap } = await threePlayers();
+  const first = await ask(-1, "/vs");
+  assert.match(first.text, /<b>octocat<\/b>, who do you want to challenge\?/);
+  assert.deepEqual(datas(first), [["w:1:torvalds", "w:1:SammyG02"], ["w:1:-"]]);
+  assert.deepEqual(await tap(-1, "w:1:torvalds", LINUS), { toast: "Only the one who started this can pick. Start your own with /vs." });
+
+  const length = (await tap(-1, "w:1:torvalds")).edit;
+  assert.equal(length.text, "<b>octocat</b> vs <b>torvalds</b>: for how long?");
+  assert.deepEqual(datas(length), [["w:1:torvalds:3", "w:1:torvalds:7"], ["w:1:torvalds:14", "w:1:torvalds:30"], ["w:1:-"]]);
+  const when = (await tap(-1, "w:1:torvalds:14")).edit;
+  assert.equal(when.text, "<b>octocat</b> vs <b>torvalds</b>, 2 weeks: starting when?");
+  assert.deepEqual(datas(when), [["w:1:torvalds:14:t", "w:1:torvalds:14:n", "w:1:torvalds:14:m"], ["w:1:-"]]);
+
+  const made = (await tap(-1, "w:1:torvalds:14:n")).edit;
+  assert.match(made.text, /^<b>octocat<\/b> challenges <b>torvalds<\/b>: 2 weeks/);
+  assert.deepEqual(datas(made), [["m:a:1", "m:d:1"]]);
+  const [m] = (await store.matches(-1)).list;
+  assert.deepEqual([m.players, m.end > m.start], [["octocat", "torvalds"], true]);
+
+  assert.deepEqual(await tap(-1, "w:1:-"), { edit: { text: "Never mind, no match." } });
+  assert.match((await tap(-1, "w:1:torvalds:99")).edit.text, /out of date/);
+  // Nobody to pick from: the others haven't joined with a Telegram username
+  const lone = setup();
+  await lone.say(-2, "/iam octocat");
+  await lone.say(-2, "/addplayer torvalds");
+  assert.match(await lone.say(-2, "/vs"), /nobody here to challenge yet/);
+});
+
+test("/removeplayer on its own picks with buttons, then makes sure", async () => {
+  const { store, ask, tap } = await threePlayers();
+  assert.deepEqual(datas(await ask(-1, "/removeplayer")), [["r:1:octocat", "r:1:torvalds"], ["r:1:SammyG02"], ["r:1:-"]]);
+  assert.match((await tap(-1, "r:1:torvalds", LINUS)).toast, /Only the one who asked/);
+  const sure = (await tap(-1, "r:1:torvalds")).edit;
+  assert.equal(sure.text, "Take <b>torvalds</b> out of this chat's game?");
+  assert.deepEqual(sure.buttons[0].map(x => [x.callback_data, x.style]), [["r:1:torvalds:y", "danger"], ["r:1:-", undefined]]);
+  assert.equal((await store.players(-1)).length, 3); // not before they're sure
+  assert.match((await tap(-1, "r:1:torvalds:y")).edit.text, /^Sam took <b>torvalds<\/b> out\./);
+  assert.deepEqual((await store.players(-1)).map(p => p.name), ["octocat", "SammyG02"]);
+  assert.deepEqual(await tap(-1, "r:1:-"), { edit: { text: "Never mind, nobody was taken out." } });
+});
+
+test("a button from an older version of the bot just goes away", async () => {
+  const { tap } = setup();
+  assert.deepEqual(await tap(-1, "zz:1"), { toast: "That button doesn't do anything any more.", edit: null });
 });
