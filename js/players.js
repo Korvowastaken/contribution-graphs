@@ -1,4 +1,5 @@
-import { PLAYERS, PALETTE, USERNAME, contributionsUrl } from "./config.js";
+import { PLAYERS, PALETTE, USERNAME } from "./config.js";
+import { fetchYear } from "./data.js";
 import { USERS, state, duelPair } from "./state.js";
 import { $ } from "./util.js";
 
@@ -44,7 +45,7 @@ export function initPlayers() {
     say(`Checking ${name}…`);
     submit.disabled = true;
     try {
-      const r = await fetch(contributionsUrl(name));
+      const r = await fetchYear(name);
       if (r.status === 404) return say(`There's no GitHub user called ${name}.`, true);
       if (!r.ok) throw new Error(r.status);
     } catch (err) {
