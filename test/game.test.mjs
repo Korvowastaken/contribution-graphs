@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shift } from "../js/dates.js";
 import { THAW } from "../js/streak.js";
-import { morning, moments, reminder, dayEnd, weekResult, monthResult, monthBoard, weekBoard, todayBoard, leader, streakBoard, versus } from "../bot/game.mjs";
+import { morning, moments, reminder, dayEnd, weekResult, monthResult, monthBoard, weekBoard, todayBoard, leader, streakBoard, matchBoard, matchNews, ACCEPT_MS } from "../bot/game.mjs";
 
 const MON = "2026-11-02"; // a Monday
 const day = k => shift(MON, k);
@@ -138,23 +138,38 @@ test("streaks: with freezes beside GitHub's", () => {
   has(text, `ana  2 days, frozen: 5 of ${THAW} to thaw by Friday  (best 2, GitHub's 1)`);
 });
 
-test("/vs: two players this week, day by day, with who's ahead, days won and streaks", () => {
-  // Monday to Wednesday: ana 3, 0, 5 and ben 1, 2, 5
-  const text = versus([player("ana", [3, 0, 5]), player("ben", [1, 2, 5])], day(2));
-  has(text, "<b>ana vs ben</b>, this week (Nov 2 to Nov 4)");
-  has(text, ["<pre>       ana   ben", "Mon      3     1", "Tue      0     2", "Wed      5     5", "Week     8     8</pre>"].join("\n"));
-  has(text, "Level, 8 each.");
-  has(text, "Days won: ana 1, ben 1, 1 level");
-  has(text, "· ben 3");
-  // Early on Wednesday GitHub doesn't show the day yet: a dash, and the week so far
-  const early = versus([player("ana", [3, 0]), player("ben", [1, 4])], day(2));
-  has(early, "Wed      –     –");
-  has(early, "<b>ben</b> leads by 2.");
-  has(early, "Days won: ana 1, ben 1\n");
+// A match between ana and ben over the first week, Monday to Sunday, for coffee
+const match = (more = {}) => ({ id: 2, by: "ana", players: ["ana", "ben"], accepted: ["ana", "ben"], start: day(0), end: day(6), stake: "coffee", asked: 0, on: true, ...more });
+const ana = player("ana", [3, 0, 5, 4, 4, 2, 2, 9]), ben = player("ben", [1, 2, 5, 1, 0, 0, 0, 9]);
+
+test("a match as it stands: the day it's on, the standings and who leads", () => {
+  const text = matchBoard(match(), [ana, ben], day(3));
+  has(text, "<b>Match #2, for coffee</b>\nana vs ben: 1 week, Mon, Nov 2 to Sun, Nov 8\nDay 4 of 7");
+  has(text, "1. ana  12  (3 active days)\n2. ben  9  (4 active days)");
+  has(text, "<b>ana</b> leads by 3.");
+  has(matchBoard(match(), [ana, ben], day(1)), "Level at the top, 3 each.");
+  has(matchBoard(match({ start: day(2), end: day(8) }), [ana, ben], day(1)), "Starts tomorrow");
+  has(matchBoard(match({ accepted: ["ana"], on: false }), [ana, ben], day(0)), "Waiting for ben to /accept 2");
 });
 
-test("/vs cuts long names so the table fits a phone", () => {
-  const text = versus([player("averyverylongname", [1]), player("ben", [2])], MON);
-  has(text, "<b>averyverylongname vs ben</b>");
-  has(text, "averyvery…");
+test("the morning: a line for each match going or starting, and the result of one that ended", () => {
+  const going = matchNews([match(), match({ id: 3, stake: null, start: day(2), end: day(15) })], [ana, ben], day(2), { morning: true });
+  assert.deepEqual(going.lines, [
+    "Match #2, for coffee, after day 2 of 7: ana 3 · ben 3",
+    "Match #3 starts today: ana vs ben, 2 weeks",
+  ]);
+  assert.deepEqual(going.done, []);
+  // Nothing about a match's days outside the morning
+  assert.deepEqual(matchNews([match()], [ana, ben], day(7)).posts, []);
+  const over = matchNews([match()], [ana, ben], day(7), { morning: true });
+  assert.deepEqual(over.done, [2]);
+  has(over.posts[0], "<b>Match #2, for coffee</b> is over\nana vs ben, Mon, Nov 2 to Sun, Nov 8\n<b>ana</b> wins, 20 to 9.");
+});
+
+test("a match nobody accepted within a day is called off, at any hour", () => {
+  const waiting = match({ id: 4, accepted: ["ana"], on: false, asked: 1000 });
+  assert.deepEqual(matchNews([waiting], [ana, ben], day(0), { at: 1000 + ACCEPT_MS }).done, []);
+  const off = matchNews([waiting], [ana, ben], day(0), { at: 1001 + ACCEPT_MS });
+  assert.deepEqual(off.done, [4]);
+  assert.deepEqual(off.posts, ["Match #4, for coffee is off: <b>ben</b> didn't accept in time."]);
 });

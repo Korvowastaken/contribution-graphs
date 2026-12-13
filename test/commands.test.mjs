@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeStore } from "../bot/store.mjs";
 import { answer, MAX_PLAYERS } from "../bot/commands.mjs";
+import { parseMatch } from "../bot/matches.mjs";
 import { TIME_ZONE } from "../js/config.js";
 
 // The few Redis commands the store uses, on plain Maps and Sets
@@ -127,21 +128,55 @@ test("the scoreboards answer from the chat's own players", async () => {
   assert.doesNotMatch(week, /torvalds/);
 });
 
-test("/vs: you against someone, any two by GitHub or Telegram name, or the only two there are", async () => {
-  const { say } = setup();
-  assert.match(await say(-1, "/vs"), /No players in this chat yet/);
+test("/vs reads the players, the length, the start and the stake, in any order", () => {
+  const wed = "2026-11-04";
+  assert.deepEqual(parseMatch(["ben", "2w", "today", "for", "loser", "buys", "coffee"], wed),
+    { names: ["ben"], length: 14, start: wed, stake: "loser buys coffee" });
+  assert.deepEqual(parseMatch(["ben", "ana"], wed), { names: ["ben", "ana"], length: 7, start: "2026-11-05", stake: null });
+  assert.deepEqual(parseMatch(["monday", "1m", "@ben"], wed), { names: ["@ben"], length: 30, start: "2026-11-09", stake: null });
+});
+
+test("a match: challenged with /vs, accepted or declined, listed with /matches, called off with /cancel", async () => {
+  const { store, say } = setup();
+  const linus = { first_name: "Linus", username: "linus_t" };
   await say(-1, "/iam octocat"); // Sam, as @sam_tg
   await say(-1, "/addplayer torvalds @linus_t");
-  assert.match(await say(-1, "/vs"), /^<b>octocat vs torvalds<\/b>, this week/);
-  assert.match(await say(-1, "/vs torvalds"), /^<b>octocat vs torvalds<\/b>/);
-  assert.match(await say(-1, "/vs @linus_t octocat"), /^<b>torvalds vs octocat<\/b>/);
-  assert.match(await say(-1, "/vs nobody-here"), /<b>nobody-here<\/b> isn't playing here/);
-  assert.match(await say(-1, "/vs octocat @sam_tg"), /Pick two different players/);
   await say(-1, "/addplayer SammyG02");
-  // With three, plain /vs has to be told who; and someone who hasn't joined can't be "you"
-  assert.match(await say(-1, "/vs"), /^Who against whom\?/);
-  assert.match(await say(-1, "/vs torvalds", { first_name: "Kim", username: "kim_tg" }), /^Who against whom\?/);
-  assert.match(await say(-1, "/vs torvalds sammyg02"), /^<b>torvalds vs SammyG02<\/b>/);
+  assert.match(await say(-1, "/vs"), /^Start a match with \/vs/);
+  assert.match(await say(-1, "/vs torvalds", { first_name: "Kim", username: "kim_tg" }), /^Join with \/iam/);
+  assert.match(await say(-1, "/vs nobody-here"), /<b>nobody-here<\/b> isn't playing here/);
+  assert.match(await say(-1, "/vs octocat"), /You're in it already/);
+  assert.match(await say(-1, "/vs SammyG02"), /<b>SammyG02<\/b> has no Telegram username here/);
+  assert.match(await say(-1, "/vs torvalds 9999d"), /1 to 92 days/);
+
+  const asked = await say(-1, "/vs @linus_t 2w for coffee");
+  assert.match(asked, /^<b>octocat<\/b> challenges <b>torvalds<\/b>: 2 weeks, .+, for coffee\./);
+  assert.match(asked, /@linus_t: \/accept 1 to play, or \/decline 1/);
+  assert.match(await say(-1, "/accept"), /Nothing's waiting on you/);
+  assert.match(await say(-1, "/matches"), /Waiting for torvalds to \/accept 1/);
+  assert.match(await say(-1, "/accept", linus), /^Match #1, for coffee is on: <b>octocat<\/b> vs <b>torvalds<\/b>/);
+  assert.match(await say(-1, "/matches"), /Starts tomorrow/);
+
+  await say(-1, "/vs torvalds 3d");
+  // The only one waiting on him, so no number needed; with two waiting, he's asked which
+  assert.match(await say(-1, "/accept", linus), /^Match #2 is on/);
+  await say(-1, "/vs torvalds");
+  await say(-1, "/vs torvalds 5d");
+  assert.match(await say(-1, "/accept", linus), /^Which one\? \/accept 3, \/accept 4/);
+  assert.match(await say(-1, "/accept 4", linus), /^Match #4 is on/);
+  assert.match(await say(-1, "/decline 3", linus), /^<b>torvalds<\/b> declined, so Match #3 is off\./);
+  assert.match(await say(-1, "/cancel 2", linus), /Nothing's waiting on you|no match #2 for you/);
+  assert.match(await say(-1, "/cancel 2"), /^Match #2 is called off\./);
+  assert.deepEqual((await store.matches(-1)).list.map(m => m.id), [1, 4]);
+
+  // Not accepted within a day: gone from /matches (the hourly job says it's off)
+  await say(-1, "/vs torvalds");
+  const data = await store.matches(-1);
+  data.list.find(m => m.id === 5).asked -= 25 * 3600e3;
+  await store.saveMatches(-1, data);
+  const listed = await say(-1, "/matches");
+  assert.match(listed, /Match #1/);
+  assert.doesNotMatch(listed, /Match #5/);
 });
 
 test("a supergroup's new ID takes everything over; a chat the bot left is forgotten", async () => {

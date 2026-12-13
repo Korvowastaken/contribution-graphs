@@ -81,13 +81,29 @@ Anyone in the chat can use any of these:
 | `/site` | The calendar page with this chat's players |
 | `/today` | Who has what in today |
 | `/week` | This week so far, Monday to today, and who leads |
-| `/vs [player] [player]` | Two players head to head this week, day by day: `/vs ben` for you against ben (once you've joined with `/iam`), `/vs ana ben` for any two, or just `/vs` when there are only two players. By GitHub or Telegram username |
 | `/month` | This month so far, with each player's active days |
 | `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
 | `/yesterday` | Yesterday's scoreboard |
 | `/lastweek` | How last week ended |
 | `/lastmonth` | Last month's champion |
 | `/help` | What the bot does |
+
+### Matches
+
+Anyone who has joined with `/iam` can challenge other players to a match: a race over the days they pick, by
+contributions.
+
+| Command | Answer |
+| --- | --- |
+| `/vs <player> [length] [start] [for stake]` | Challenge one or more players, by GitHub or Telegram username: `/vs ben 2w tomorrow for loser buys coffee`. The length is in days, weeks or months (`5d`, `2w`, `1m` for 30 days), 1 week if left out, up to 92 days. It starts `today`, `tomorrow` (the default) or next `monday` |
+| `/accept [match]` | Join a match you've been challenged to. The number is needed only when several are waiting on you |
+| `/decline [match]` | Turn one down, which calls it off |
+| `/matches` | The chat's matches: who's waiting to accept, and the standings of those going |
+| `/cancel <match>` | Call off a match you started |
+
+Everyone challenged has to `/accept` within a day, or the match is off. Players need a Telegram username in the chat
+(from `/iam`, or `/addplayer <github> @telegram`) to be challenged, so they can accept. A chat can have up to 5 matches
+waiting or going at once.
 
 The bot checks that GitHub has the user before adding them. A chat can have up to 15 players (`MAX_PLAYERS` in
 [`bot/commands.mjs`](bot/commands.mjs)). When the bot is taken out of a group, it forgets that group.
@@ -102,6 +118,8 @@ In each chat with players, on that chat's clock:
   **at risk**). If everyone's in, it stays quiet.
 - **11pm:** the day's end: everyone's count, who took the day, and a last call for anyone still on nothing. The
   9am scoreboard still has the final numbers.
+- **Matches:** at 9am, a line in the scoreboard for each match going, and the result of any that ended the day
+  before, with its stake. A match not everyone accepted within a day is called off, between 8am and 11pm.
 - **As it happens** (8am to 11pm): a frozen streak thawing, streak milestones (7, 14, 30, 50, 100 days and on), a new
   best day, and someone taking the lead for the week.
 
@@ -172,6 +190,7 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `bot/game.mjs` | The Telegram bot's numbers and messages |
 | `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
 | `bot/commands.mjs` | The bot's answers to /iam, /addplayer, /today and the rest |
+| `bot/matches.mjs` | The match commands: /vs, /accept, /decline, /matches and /cancel |
 | `bot/store.mjs` | Each chat's players, time zone and what the bot has posted there, in the database |
 | `bot/setup.mjs` | Points the bot at the deployed site, once |
 | `bot/telegram.mjs` | Talking to Telegram |

@@ -235,34 +235,74 @@ export function weekBoard(players, today) {
     ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", standing(rows, SO_FAR)].join("\n");
 }
 
-// /vs: two players head to head this week, a line a day from Monday to today, then the week's totals, who's ahead,
-// the days each took and their streaks. A day GitHub doesn't show yet (early in the morning) shows as a dash.
-export function versus([x, y], today) {
-  const start = weekOf(today), dates = [];
-  for (let d = start; d <= today; d = shift(d, 1)) dates.push(d);
-  // Names over 10 letters are cut, so the table fits a phone
-  const cut = s => (s.length > 10 ? s.slice(0, 9) + "…" : s);
-  const w = Math.max(4, cut(x.name).length, cut(y.name).length);
-  const row = (label, a, c) => `${label.padEnd(5)} ${String(a).padStart(w)}  ${String(c).padStart(w)}`;
-  const won = [0, 0, 0]; // x's days, y's days, days level (with something in)
-  const table = [row("", cut(x.name), cut(y.name)), ...dates.map(d => {
-    if (!x.days.has(d) && !y.days.has(d)) return row(show(d, { weekday: "short" }), "–", "–");
-    const a = count(x, d), c = count(y, d);
-    if (a || c) won[a > c ? 0 : c > a ? 1 : 2]++;
-    return row(show(d, { weekday: "short" }), a, c);
-  })];
-  const [a, c] = [total(x, start, today), total(y, start, today)];
-  table.push(row("Week", a, c));
-  const verdict = !a && !c ? "Nothing in yet this week from either."
-    : a === c ? `Level, ${a} each.` : `${b(a > c ? x.name : y.name)} leads by ${Math.abs(a - c)}.`;
-  const streakOf = p => { const s = ice(p, today); return `${html(p.name)} ${s.current}${s.frozen ? " (frozen)" : ""}`; };
-  return [
-    `<b>${html(x.name)} vs ${html(y.name)}</b>, this week (${show(start, { month: "short", day: "numeric" })} to ${show(today, { month: "short", day: "numeric" })})`,
-    `<pre>${html(table.join("\n"))}</pre>`,
-    verdict,
-    `Days won: ${html(x.name)} ${won[0]}, ${html(y.name)} ${won[1]}${won[2] ? `, ${won[2]} level` : ""}`,
-    `Streaks: ${streakOf(x)} · ${streakOf(y)}`,
-  ].join("\n");
+// Matches (/vs in commands.mjs): players racing over days they chose, by contributions. A match is
+//   { id, by, players: [GitHub names, the one who started it first], accepted: [names], start, end (both included),
+//     stake: what's riding on it or null, asked: when it was started (ms), on: whether everyone accepted }
+// It's called off if not everyone accepts within a day.
+export const ACCEPT_MS = 24 * 3600e3;
+const short = d => show(d, { weekday: "short", month: "short", day: "numeric" });
+const daysIn = m => Math.round((Date.parse(m.end) - Date.parse(m.start)) / 864e5) + 1;
+// "2 weeks", "10 days"
+export const lengthOf = n => (n % 7 ? plural(n, "day") : plural(n / 7, "week"));
+const same = (x, y) => x.toLowerCase() === y.toLowerCase();
+export const matchName = m => `Match #${m.id}${m.stake ? `, for ${html(m.stake)}` : ""}`;
+const vsLine = m => m.players.map(html).join(" vs ");
+
+// The standings through the given day (or the match's last, if that's sooner): [{ name, n, days }], best first. A
+// player taken out of the chat since keeps a place, on what the match already has of them.
+export function matchRows(m, players, through) {
+  const last = through < m.end ? through : m.end;
+  return ranked(m.players.map(name => {
+    const p = players.find(q => same(q.name, name)) ?? { name, days: new Map() };
+    const live = last >= m.start;
+    return { name, n: live ? total(p, m.start, last) : 0, days: live ? activeDays(p, m.start, last) : 0 };
+  }), "n");
+}
+
+// /matches: one match as it stands today
+export function matchBoard(m, players, today) {
+  const head = [`<b>${matchName(m)}</b>`, `${vsLine(m)}: ${lengthOf(daysIn(m))}, ${short(m.start)} to ${short(m.end)}`];
+  if (!m.on) return [...head, `Waiting for ${m.players.filter(n => !m.accepted.includes(n)).map(html).join(" and ")} to /accept ${m.id}`].join("\n");
+  if (today < m.start) return [...head, `Starts ${m.start === shift(today, 1) ? "tomorrow" : short(m.start)}`].join("\n");
+  const rows = matchRows(m, players, today);
+  const day = Math.min(daysIn({ start: m.start, end: today }), daysIn(m));
+  return [...head, `Day ${day} of ${daysIn(m)}`, ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`),
+    "", standing(rows, { none: "Nothing in yet.", tie: n => `Level at the top, ${n} each.`, ahead: (who, n, next) => `${who} leads${next !== undefined ? ` by ${n - next}` : ""}.` })].join("\n");
+}
+
+// The day after a match's last: who won, and what was riding on it
+export function matchResult(m, players) {
+  const rows = matchRows(m, players, m.end);
+  const verdict = standing(rows, {
+    none: "Nobody contributed, so nobody wins.",
+    tie: n => `It ends in a tie, ${n} each.`,
+    ahead: (who, n, next) => `${who} wins, ${n} to ${next}.`,
+  });
+  return [`<b>${matchName(m)}</b> is over`, `${vsLine(m)}, ${short(m.start)} to ${short(m.end)}`, verdict, "",
+    ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`)].join("\n");
+}
+
+export const calledOff = m =>
+  `${matchName(m)} is off: ${m.players.filter(n => !m.accepted.includes(n)).map(b).join(" and ")} didn't accept in time.`;
+
+// What the hourly job does with a chat's matches: matches nobody accepted in time are called off whenever it runs;
+// in the morning, a match that ended yesterday gets its result, and the morning post gets a line for each match
+// starting today or going on. Returns the messages to post, those lines, and the ids of the matches that are done.
+export function matchNews(list, players, today, { morning = false, at = Date.now() } = {}) {
+  const posts = [], lines = [], done = [];
+  const y = dayBefore(today);
+  for (const m of list) {
+    if (!m.on) {
+      if (at - m.asked > ACCEPT_MS) { posts.push(calledOff(m)); done.push(m.id); }
+      continue;
+    }
+    if (!morning) continue;
+    if (m.end < today) { posts.push(matchResult(m, players)); done.push(m.id); }
+    else if (m.start === today) lines.push(`${matchName(m)} starts today: ${vsLine(m)}, ${lengthOf(daysIn(m))}`);
+    else if (m.start < today)
+      lines.push(`${matchName(m)}, after day ${daysIn({ start: m.start, end: y })} of ${daysIn(m)}: ${matchRows(m, players, y).map(r => `${html(r.name)} ${r.n}`).join(" · ")}`);
+  }
+  return { posts, lines, done };
 }
 
 // /streaks: everyone's streak with freezes (and where a frozen one stands), their best in the past year, and GitHub's

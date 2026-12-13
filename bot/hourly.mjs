@@ -6,7 +6,9 @@
 //   6pm      a reminder for anyone with nothing in yet, when the site starts showing "at risk"
 //   11pm     the day's end: how the day went, and a last call for anyone still on nothing
 //   8am-11pm a frozen streak thawing, streak milestones, new records, and someone taking the lead for the week, as they
-//            happen (a thaw late at night is told the next morning)
+//            happen (a thaw late at night is told the next morning); and any match (/vs) nobody accepted in time is
+//            called off
+//   9am      too: a line in the scoreboard for each match going, and the result of any that ended yesterday
 //
 // It remembers what it has sent in each chat (bot/store.mjs), so a run that comes late still sends what's due, and
 // nothing goes out twice.
@@ -21,7 +23,7 @@
 // Needs TELEGRAM_BOT_TOKEN, and the database's UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.
 
 import { RISK_HOURS } from "../js/config.js";
-import { now, fetchDays, reminder, dayEnd, morning, weekResult, monthResult, moments, leader, passed } from "./game.mjs";
+import { now, fetchDays, reminder, dayEnd, morning, weekResult, monthResult, moments, leader, passed, matchNews } from "./game.mjs";
 import { shift, weekOf } from "../js/dates.js";
 import { send, chats as recentChats } from "./telegram.mjs";
 import { store } from "./store.mjs";
@@ -91,12 +93,30 @@ async function run({ id, list, tz }) {
   // Saved after every message, so a failure part way through doesn't repeat what already went out
   const save = () => (dry ? null : store.saveState(id, state));
 
-  // The morning scoreboard, and before it how last month ended (on the 1st) and last week (on Mondays)
+  // Matches (bot/matches.mjs): the ones posted about are taken off the list once the posts are out. The list is read
+  // again just before saving, so a match started in the meantime isn't lost.
+  const games = async isMorning => matchNews((await store.matches(id)).list, players, today, { morning: isMorning });
+  const drop = async done => {
+    if (!done.length || dry) return;
+    const fresh = await store.matches(id);
+    await store.saveMatches(id, { ...fresh, list: fresh.list.filter(m => !done.includes(m.id)) });
+  };
+  if (hour >= AWAKE[0] && hour <= AWAKE[1]) {
+    const offs = await games(false);
+    for (const text of offs.posts) await post(text);
+    await drop(offs.done);
+  }
+
+  // The morning scoreboard, and before it how last month ended (on the 1st) and last week (on Mondays), and how any
+  // match that ended yesterday came out; the scoreboard has a line for each match going
   if (state.morning !== today && hour >= MORNING) {
     if (hour < MORNING_UNTIL) {
       if (today.endsWith("-01")) await post(monthResult(players, today));
       if (weekOf(today) === today) await post(weekResult(players, today));
-      await post(morning(players, today));
+      const m = await games(true);
+      for (const text of m.posts) await post(text);
+      await post([morning(players, today), ...(m.lines.length ? ["", ...m.lines] : [])].join("\n"));
+      await drop(m.done);
     }
     state.morning = today;
     await save();

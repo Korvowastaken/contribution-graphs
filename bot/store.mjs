@@ -6,6 +6,7 @@
 //        chat:<id>:players     a hash: GitHub username → { tg: Telegram username or null, added: when }
 //        chat:<id>:tz          the chat's time zone, when it isn't TIME_ZONE in js/config.js
 //        chat:<id>:state       the hourly job's memory of what it sent (only the hourly job writes it)
+//        chat:<id>:matches     the chat's matches (/vs): { next: the next match's number, list: [match] }, see game.mjs
 //
 // Needs UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or KV_REST_API_URL and KV_REST_API_TOKEN, the names
 // Vercel's Upstash integration gives them.
@@ -28,7 +29,7 @@ async function redis(command) {
   return j.result;
 }
 
-const PARTS = ["players", "tz", "state"];
+const PARTS = ["players", "tz", "state", "matches"];
 
 // run takes one command and returns its result: Redis itself, or a stand-in for the tests
 export function makeStore(run = redis) {
@@ -58,6 +59,8 @@ export function makeStore(run = redis) {
     setTimeZone: (chat, tz) => run(["SET", key(chat, "tz"), tz]),
     state: async chat => JSON.parse((await run(["GET", key(chat, "state")])) || "{}"),
     saveState: (chat, s) => run(["SET", key(chat, "state"), JSON.stringify(s)]),
+    matches: async chat => JSON.parse((await run(["GET", key(chat, "matches")])) || '{"next":1,"list":[]}'),
+    saveMatches: (chat, m) => run(["SET", key(chat, "matches"), JSON.stringify(m)]),
     // The bot was taken out of the chat: forget it
     async forget(chat) {
       for (const part of PARTS) await run(["DEL", key(chat, part)]);
