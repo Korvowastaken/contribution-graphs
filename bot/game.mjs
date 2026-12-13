@@ -3,7 +3,8 @@
 // A player here is { name, tg, days }: their GitHub username, their Telegram username (or null) and their past year.
 
 import { TIME_ZONE } from "../js/config.js";
-import { fetchContributions } from "./github.mjs";
+import { fetchContributions, fetchActivity } from "./github.mjs";
+import { reposLines } from "../js/repos.js";
 import { freezeStreak, THAW, THAW_DAYS } from "../js/streak.js";
 import { shift, weekOf, githubDayStarts } from "../js/dates.js";
 
@@ -18,6 +19,21 @@ export function now(timeZone = TIME_ZONE, at = new Date()) {
   }).formatToParts(at).map(x => [x.type, x.value]));
   return { today: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
 }
+
+// The day's public repositories for each player with something in (bot/github.mjs), as player.repos, for /today and
+// the day's end. Anyone whose activity can't be read within ms just goes without.
+export function withRepos(players, date, ms = 10e3) {
+  return Promise.all(players.map(async p => {
+    if (!count(p, date)) return p;
+    try { return { ...p, repos: (await fetchActivity(p.name, date, date, { signal: AbortSignal.timeout(ms) })) ?? undefined }; }
+    catch (e) { console.error(`${p.name}'s repositories: ${e.message}`); return p; }
+  }));
+}
+// "  (routing-tenx 5, 6 private)" after a player's count, when their repositories for the day are known
+const where = p => {
+  const lines = p.repos ? reposLines(p.name, p.repos, " ") : [];
+  return lines.length ? `  (${html(lines.join(", "))})` : "";
+};
 
 // One GitHub user's past year, from their contribution calendar on GitHub like the site's (bot/github.mjs):
 // Map(date → count). Null for a user GitHub doesn't have; throws when the data can't be reached.
@@ -100,7 +116,7 @@ export function dayEnd(players, today) {
   const rows = ranked(players.filter(p => p.days.has(today)).map(p => ({ p, n: count(p, today) })), "n");
   if (!rows.length) return null;
   const [first, second] = rows;
-  const lines = [`<b>Day's end</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n}`)];
+  const lines = [`<b>Day's end</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n}${where(r.p)}`)];
   if (second && first.n && first.n !== second.n) lines.push("", `${b(first.p.name)} takes the day.`);
   const calls = rows.map(({ p }) => stake(p, today, true)).filter(Boolean);
   if (calls.length) lines.push("", ...calls);
@@ -223,8 +239,8 @@ export const passed = (now, before, players, today) => {
 // /today: what everyone has in so far
 export function todayBoard(players, today, timeZone = TIME_ZONE) {
   if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts(timeZone, "en-US")}.`;
-  const rows = ranked(players.map(p => ({ name: p.name, n: count(p, today) })), "n");
-  return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => r.n ? `${html(r.name)}  ${r.n}` : `${html(r.name)}  nothing yet`)].join("\n");
+  const rows = ranked(players.map(p => ({ p, n: count(p, today) })), "n");
+  return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n ? `${r.n}${where(r.p)}` : "nothing yet"}`)].join("\n");
 }
 
 // /week: this week so far, Monday to today

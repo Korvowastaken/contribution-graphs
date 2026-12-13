@@ -23,7 +23,7 @@
 // Needs TELEGRAM_BOT_TOKEN, and the database's UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.
 
 import { RISK_HOURS } from "../js/config.js";
-import { now, fetchDays, reminder, dayEnd, morning, weekResult, monthResult, moments, leader, passed, matchNews } from "./game.mjs";
+import { now, fetchDays, withRepos, reminder, dayEnd, morning, weekResult, monthResult, moments, leader, passed, matchNews } from "./game.mjs";
 import { shift, weekOf } from "../js/dates.js";
 import { send, chats as recentChats } from "./telegram.mjs";
 import { store } from "./store.mjs";
@@ -128,7 +128,7 @@ async function run({ id, list, tz }) {
   if (slot !== undefined) {
     if (state.reminded?.date !== today) state.reminded = { date: today, hours: [] };
     if (!state.reminded.hours.includes(slot)) {
-      await post(slot === DAY_END ? dayEnd(players, today) : reminder(players, today, hour));
+      await post(slot === DAY_END ? dayEnd(await withRepos(players, today), today) : reminder(players, today, hour));
       state.reminded.hours = EVENING.filter(h => h <= slot);
       await save();
     }

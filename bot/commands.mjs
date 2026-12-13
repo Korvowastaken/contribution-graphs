@@ -2,7 +2,7 @@
 // Each chat keeps its own players (added with /addplayer) and its own time zone, in the database (store.mjs).
 
 import { USERNAME, SITE } from "../js/config.js";
-import { now, fetchDays, html, todayBoard, weekBoard, monthBoard, streakBoard, morning, weekResult, monthResult } from "./game.mjs";
+import { now, fetchDays, html, todayBoard, weekBoard, monthBoard, streakBoard, morning, weekResult, monthResult, withRepos } from "./game.mjs";
 import { MATCH_COMMANDS } from "./matches.mjs";
 import { send, me } from "./telegram.mjs";
 import { store as database, configured } from "./store.mjs";
@@ -149,7 +149,10 @@ export async function answer({ chat, command, args = [], from }, { store = datab
   let players;
   try { players = await Promise.all(list.map(async p => ({ ...p, days: (await days(p.name)) ?? new Map() }))); }
   catch (e) { console.error(e); return "Couldn't reach GitHub's numbers just now. Try again in a minute."; }
-  return BOARDS[command][2](players, now(tz).today, tz);
+  const { today } = now(tz);
+  // /today says where the day's work went; Telegram is waiting for the answer, so GitHub gets only a few seconds
+  if (command === "today") players = await withRepos(players, today, 5e3);
+  return BOARDS[command][2](players, today, tz);
 }
 
 // "/addplayer@this_bot octocat @octo" → { command: "addplayer", args: ["octocat", "@octo"] }. Null for plain

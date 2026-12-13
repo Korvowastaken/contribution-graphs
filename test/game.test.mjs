@@ -133,6 +133,15 @@ test("today: says when GitHub will show the day, before it has", () => {
   assert.match(todayBoard([player("ana", [1, 0]), player("ben", [1, 2])], day(1)), /ben {2}2\nana {2}nothing yet$/);
 });
 
+test("today and the day's end say which repositories the day went to, when that's known", () => {
+  const repos = { repos: [{ name: "ben/site", commits: 4 }, { name: "org/tool", commits: 1 }], private: 3 };
+  const ben = { ...player("ben", [1, 8]), repos }, ana = player("ana", [1, 2]);
+  has(todayBoard([ana, ben], day(1)), "ben  8  (site 4, org/tool 1, 3 private)\nana  2");
+  has(dayEnd([ana, ben], day(1)), "ben  8  (site 4, org/tool 1, 3 private)\nana  2\n");
+  // Nothing public and nothing private: the count alone
+  has(todayBoard([{ ...ben, repos: { repos: [], private: 0 } }], day(1)), "ben  8");
+});
+
 test("streaks: with freezes beside GitHub's", () => {
   const text = streakBoard([player("ana", [1, 1, 0, 5])], day(3));
   has(text, `ana  2 days, frozen: 5 of ${THAW} to thaw by Friday  (best 2, GitHub's 1)`);
