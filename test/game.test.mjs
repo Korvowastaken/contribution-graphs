@@ -28,8 +28,8 @@ test("morning: yesterday's scoreboard, ranked, with the streaks going", () => {
 
 test("morning: a streak that froze yesterday, and what thaws it", () => {
   const text = morning([player("ana", [1, 1, 0, 0])], day(3));
-  has(text, `<b>ana</b>'s 2-day streak froze ❄. ${THAW} more contributions by Friday thaws it.`);
-  assert.match(text, /Streaks: ana 2 ❄/);
+  has(text, `<b>ana</b>'s 2-day streak froze. ${THAW} more contributions by Friday thaws it.`);
+  assert.match(text, /Streaks: ana 2 \(frozen\)/);
 });
 
 test("morning: a streak that ended by a miss with the week's freeze used", () => {
@@ -45,7 +45,7 @@ test("morning: a streak that ended by its freeze melting", () => {
 
 test("morning: a 1-day streak isn't worth a word", () => {
   const text = morning([player("ana", [0, 1, 0, 0])], day(3));
-  assert.doesNotMatch(text, /froze|ended/);
+  assert.doesNotMatch(text, /streak froze|ended/);
 });
 
 test("moments: a streak milestone, once, keyed by the day it was reached", () => {
@@ -60,7 +60,7 @@ test("moments: a frozen streak standing still doesn't repeat its milestone", () 
 test("moments: a thaw, and the milestone it jumps over, told the same way today and tomorrow", () => {
   const counts = [1, 1, 1, 1, 1, 1, 0, THAW - 1, 1]; // thaws with today's last one
   const expected = [
-    { key: `thaw:ana:${day(6)}`, text: "<b>ana</b> thawed their streak ❄, back to 8 days" },
+    { key: `thaw:ana:${day(6)}`, text: "<b>ana</b> thawed their streak, back to 8 days" },
     { key: `streak:ana:7:${day(8)}`, text: "<b>ana</b> hit a 7-day streak" },
   ];
   assert.deepEqual(moments([player("ana", counts)], day(8)), expected);
@@ -81,14 +81,14 @@ test("reminder: quiet when everyone's in", () => {
 test("reminder: says what a miss tonight would do to each streak", () => {
   const text = reminder([player("ana", [1, 1, 1, 0]), player("ben", [1, 0, THAW, 0]), player("cy", [0, 0, 0, 3])], day(3), 18);
   assert.match(text, /^<b>6 hours left today<\/b>/);
-  assert.match(text, /<b>ana<\/b>: nothing yet\. Miss today and your 3-day streak freezes ❄/);
+  assert.match(text, /<b>ana<\/b>: nothing yet\. Miss today and your 3-day streak freezes$/m);
   assert.match(text, /<b>ben<\/b>: nothing yet, your 2-day streak ends at midnight \(this week's freeze is used\)/);
   assert.match(text, /Already in: cy \(3 today\)/);
 });
 
 test("reminder: a frozen streak still short of thawing", () => {
   const text = reminder([player("ana", [1, 1, 0, 5])], day(3), 18);
-  has(text, `<b>ana</b>: ${THAW - 5} more by Friday to thaw your 2-day streak ❄`);
+  has(text, `<b>ana</b>: ${THAW - 5} more by Friday to thaw your frozen 2-day streak`);
 });
 
 test("reminder: leaves out anyone GitHub has no today for yet", () => {
@@ -98,7 +98,7 @@ test("reminder: leaves out anyone GitHub has no today for yet", () => {
 test("day's end: everyone's count, who took the day, and a last call", () => {
   const text = dayEnd([player("ana", [1, 1, 4]), player("ben", [1, 1, 0])], day(2));
   assert.match(text, /^<b>Day's end<\/b>, Wed, Nov 4\nana {2}4\nben {2}0\n\n<b>ana<\/b> takes the day\./);
-  assert.match(text, /<b>ben<\/b>: under an hour left, or your 2-day streak freezes ❄/);
+  assert.match(text, /<b>ben<\/b>: under an hour left, or your 2-day streak freezes$/m);
 });
 
 test("week result: the winner, or a tie", () => {
@@ -112,7 +112,7 @@ test("month result: last month's champion, by contributions", () => {
   const nov = Array(30).fill(1);
   const ana = player("ana", [...nov, 0], "2026-11-01"), ben = player("ben", [...Array(10).fill(2), ...Array(21).fill(0)], "2026-11-01");
   const text = monthResult([ana, ben], "2026-12-01");
-  assert.match(text, /^<b>November<\/b>, the month's result\n🏆 <b>ana<\/b> is November's champion, 30 to 20\./);
+  assert.match(text, /^<b>November<\/b>, the month's result\n<b>ana<\/b> is November's champion, 30 to 20\./);
   assert.match(text, /1\. ana {2}30 {2}\(30 active days\)\n2\. ben {2}20 {2}\(10 active days\)/);
 });
 
@@ -135,5 +135,5 @@ test("today: says when GitHub will show the day, before it has", () => {
 
 test("streaks: with freezes beside GitHub's", () => {
   const text = streakBoard([player("ana", [1, 1, 0, 5])], day(3));
-  has(text, `ana  2 days ❄ 5 of ${THAW} to thaw by Friday  (best 2, GitHub's 1)`);
+  has(text, `ana  2 days, frozen: 5 of ${THAW} to thaw by Friday  (best 2, GitHub's 1)`);
 });

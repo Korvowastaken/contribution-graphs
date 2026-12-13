@@ -96,7 +96,7 @@ The bot checks that GitHub has the user before adding them. A chat can have up t
 In each chat with players, on that chat's clock:
 
 - **9am:** yesterday's scoreboard, the streaks going, and any streak that froze or ended. On Mondays, also who won
-  last week (Monday to Sunday, as on the calendar), and on the 1st, last month's champion 🏆, by contributions.
+  last week (Monday to Sunday, as on the calendar), and on the 1st, last month's champion, by contributions.
 - **6pm:** a reminder naming anyone with nothing in yet and the streak they'd lose (when the site starts showing
   **at risk**). If everyone's in, it stays quiet.
 - **11pm:** the day's end: everyone's count, who took the day, and a last call for anyone still on nothing. The
