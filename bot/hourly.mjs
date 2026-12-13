@@ -84,8 +84,12 @@ async function run({ id, list, tz }) {
     if (!dry) await send(text, id);
   };
 
+  // The players with where their day went, for the day's end: public repositories, and private ones if this chat
+  // was allowed them
+  const withWork = async () => withPrivate(await withRepos(players, today), id, today, store);
+
   if (force) {
-    const text = MESSAGES[force](players, today, hour);
+    const text = MESSAGES[force](force === "dayend" ? await withWork() : players, today, hour);
     if (!text) console.log("Nothing to say: everyone's in today");
     return post(text);
   }
@@ -129,10 +133,7 @@ async function run({ id, list, tz }) {
   if (slot !== undefined) {
     if (state.reminded?.date !== today) state.reminded = { date: today, hours: [] };
     if (!state.reminded.hours.includes(slot)) {
-      // The day's end names where the day went: public repositories, and private ones if this chat was allowed them
-      await post(slot === DAY_END
-        ? dayEnd(await withPrivate(await withRepos(players, today), id, today, store), today)
-        : reminder(players, today, hour));
+      await post(slot === DAY_END ? dayEnd(await withWork(), today) : reminder(players, today, hour));
       state.reminded.hours = EVENING.filter(h => h <= slot);
       await save();
     }

@@ -7,11 +7,11 @@ import { generateKeyPairSync } from "node:crypto";
 import { makeStore } from "../bot/store.mjs";
 import { fakeRedis } from "./fake-redis.mjs";
 
-process.env.GITHUB_APP_ID = "123";
-process.env.GITHUB_APP_SLUG = "test-app";
-process.env.GITHUB_APP_CLIENT_ID = "client";
-process.env.GITHUB_APP_CLIENT_SECRET = "secret";
-process.env.GITHUB_APP_PRIVATE_KEY = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
+process.env.GH_APP_ID = "123";
+process.env.GH_APP_SLUG = "test-app";
+process.env.GH_APP_CLIENT_ID = "client";
+process.env.GH_APP_CLIENT_SECRET = "secret";
+process.env.GH_APP_PRIVATE_KEY = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
 const { answer } = await import("../bot/commands.mjs");
 const { withPrivate } = await import("../bot/private.mjs");
 const { makeHandlers } = await import("../api/github.js");
@@ -52,10 +52,10 @@ async function setup() {
 test("/private needs a player who joined, and an app that's set up; its link is for that player and chat", async () => {
   const { say } = await setup();
   assert.match(await say(-1, "/private", { first_name: "Kim", username: "kim_tg" }), /^Join with \/iam/);
-  const slug = process.env.GITHUB_APP_SLUG;
-  delete process.env.GITHUB_APP_SLUG;
+  const slug = process.env.GH_APP_SLUG;
+  delete process.env.GH_APP_SLUG;
   assert.match(await say(-1, "/private"), /aren't set up/);
-  process.env.GITHUB_APP_SLUG = slug;
+  process.env.GH_APP_SLUG = slug;
   const text = await say(-1, "/private", SAM, "The Team");
   const href = text.match(/<a href="([^"]+)">Allow it in this chat<\/a>/)[1].replace(/&amp;/g, "&");
   const url = new URL(href);

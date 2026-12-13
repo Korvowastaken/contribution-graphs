@@ -6,19 +6,19 @@
 // a player's installation, proving who someone is on GitHub (the sign-in during /private), the private repositories
 // committed to on a day, and the signed links that carry a request from Telegram to GitHub and back.
 //
-// Needs GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_PRIVATE_KEY. Without
+// Needs GH_APP_ID, GH_APP_SLUG, GH_APP_CLIENT_ID, GH_APP_CLIENT_SECRET and GH_APP_PRIVATE_KEY. Without
 // them the app isn't set up: /private says so, and nothing private is ever shown.
 
 import { createHmac, createSign, timingSafeEqual } from "node:crypto";
 
 const API = "https://api.github.com";
 const env = () => ({
-  id: process.env.GITHUB_APP_ID,
-  slug: process.env.GITHUB_APP_SLUG,
-  clientId: process.env.GITHUB_APP_CLIENT_ID,
-  clientSecret: process.env.GITHUB_APP_CLIENT_SECRET,
+  id: process.env.GH_APP_ID,
+  slug: process.env.GH_APP_SLUG,
+  clientId: process.env.GH_APP_CLIENT_ID,
+  clientSecret: process.env.GH_APP_CLIENT_SECRET,
   // A key pasted into one line keeps its line breaks as "\n"
-  key: process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+  key: process.env.GH_APP_PRIVATE_KEY?.replace(/\\n/g, "\n"),
 });
 // Everything needed to read a player's private repositories (the hourly job only has these two)
 export const canRead = () => { const e = env(); return !!(e.id && e.key); };

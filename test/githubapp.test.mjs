@@ -5,12 +5,12 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, createVerify } from "node:crypto";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-process.env.GITHUB_APP_ID = "123";
-process.env.GITHUB_APP_SLUG = "test-app";
-process.env.GITHUB_APP_CLIENT_ID = "client";
-process.env.GITHUB_APP_CLIENT_SECRET = "secret";
+process.env.GH_APP_ID = "123";
+process.env.GH_APP_SLUG = "test-app";
+process.env.GH_APP_CLIENT_ID = "client";
+process.env.GH_APP_CLIENT_SECRET = "secret";
 // As pasted into one line, with its line breaks written as \n
-process.env.GITHUB_APP_PRIVATE_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).replace(/\n/g, "\\n");
+process.env.GH_APP_PRIVATE_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).replace(/\n/g, "\\n");
 const { appJwt, appConfigured, seal, unseal, privateCommits, loginFor, installationOf } = await import("../bot/githubapp.mjs");
 
 test("the app signs in with a JWT made with its key, good for ten minutes", () => {
