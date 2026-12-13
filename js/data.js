@@ -5,11 +5,25 @@ import { USERS, state } from "./state.js";
 // up every refresh after it
 const TIMEOUT_MS = 20e3;
 
+// A player's past year. From the site's own /api/contributions (api/contributions.js), which reads GitHub and so is
+// at most about a minute behind. Where that isn't there (a plain static server while working on the page) or doesn't
+// answer, from the contribution service, which can be up to an hour behind. A 404 from the site itself means GitHub
+// has no such user.
+export async function fetchYear(name, init = {}) {
+  try {
+    const r = await fetch(`/api/contributions?user=${encodeURIComponent(name)}`, init);
+    if (r.ok || (r.status === 404 && r.headers.get("content-type")?.includes("json"))) return r;
+  } catch (e) {
+    if (init.signal?.aborted) throw e;
+  }
+  return fetch(contributionsUrl(name), init);
+}
+
 // Fetches everyone's past year of contributions into state.data.
 // Returns "loaded", or "failed" when nothing came back.
 export async function load() {
   const results = await Promise.allSettled(USERS.map(u =>
-    fetch(contributionsUrl(u.name), { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) })
+    fetchYear(u.name, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) })
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
   const ok = results.map(r => r.status === "fulfilled");
   if (!ok.some(Boolean)) return "failed";

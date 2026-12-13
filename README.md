@@ -155,6 +155,8 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `js/main.js` | Wires everything together, and refreshes every 2 minutes and on coming back to the tab |
 | `js/version.js` | Notices a new version going live and offers a reload |
 | `js/data.js` | Fetches everyone's contributions |
+| `api/contributions.js` | The page's data: a player's past year, straight from GitHub |
+| `bot/github.mjs` | Reads a contribution calendar from GitHub, for the page's data and the bot |
 | `js/state.js` | Shared state: who's playing, the month on show, what's remembered between visits |
 | `js/stats.js` | Points, streaks and the three ways to keep score |
 | `js/streak.js` | The streak with freezes, shared with the Telegram bot |
@@ -178,13 +180,16 @@ To show a **Telegram group** link beside the players on the page, put the group'
 
 ## Where the numbers come from
 
-Each player's public contribution calendar (the green squares on a GitHub profile), via
-[github-contributions-api.jogruber.de](https://github-contributions-api.jogruber.de). Worth knowing:
+Each player's public contribution calendar (the green squares on a GitHub profile), read straight from GitHub by the
+site's own `/api/contributions` ([`api/contributions.js`](api/contributions.js)), which Vercel keeps for a minute. So
+a new contribution shows within a minute or two of GitHub showing it. The bot reads it the same way. If GitHub's page
+can't be read, the numbers come from [github-contributions-api.jogruber.de](https://github-contributions-api.jogruber.de)
+instead, which keeps its own copy for up to an hour; served without Vercel (a plain static server), the page uses it
+too. Past years, for the standings, always come from there. Worth knowing:
 
 - These are **contributions**, not just commits: commits, pull requests, issues and reviews, one total per day.
 - Private work counts only for players who've turned on "Include private contributions" in their GitHub profile
   settings.
 - The data reaches back about a year, so the calendar goes back to the same month last year.
-- The service limits how often it can be asked. Each visitor makes one request per player every 2 minutes while the
-  page is on screen (none from a tab in the background), which is fine for a small group. The service also keeps its
-  own copy of each player's numbers for a while, so a new contribution can take some time to show.
+- Each visitor asks for each player every 2 minutes while the page is on screen (none from a tab in the
+  background), and Vercel answers most of those from its minute-old copy, so GitHub is asked rarely.

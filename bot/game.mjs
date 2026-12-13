@@ -2,7 +2,8 @@
 // built from them. Kept apart from when things are sent (hourly.mjs), so replies to commands can use the same.
 // A player here is { name, tg, days }: their GitHub username, their Telegram username (or null) and their past year.
 
-import { TIME_ZONE, contributionsUrl } from "../js/config.js";
+import { TIME_ZONE } from "../js/config.js";
+import { fetchContributions } from "./github.mjs";
 import { freezeStreak, THAW, THAW_DAYS } from "../js/streak.js";
 import { shift, weekOf, githubDayStarts } from "../js/dates.js";
 
@@ -18,15 +19,13 @@ export function now(timeZone = TIME_ZONE, at = new Date()) {
   return { today: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
 }
 
-// One GitHub user's past year, from the same public data as the site: Map(date → count). Null for a user GitHub
-// doesn't have; throws when the data can't be reached.
+// One GitHub user's past year, from their contribution calendar on GitHub like the site's (bot/github.mjs):
+// Map(date → count). Null for a user GitHub doesn't have; throws when the data can't be reached.
 export async function fetchDays(name, tries = 3) {
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(contributionsUrl(name));
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return new Map((await r.json()).contributions.map(c => [c.date, c.count]));
+      const data = await fetchContributions(name);
+      return data && new Map(data.contributions.map(c => [c.date, c.count]));
     } catch (e) {
       if (attempt >= tries) throw new Error(`${name}: ${e.message}`);
       await new Promise(r => setTimeout(r, 5000 * attempt));
