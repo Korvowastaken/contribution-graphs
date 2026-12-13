@@ -6,9 +6,11 @@ you flip through month by month, with this year's trend underneath.
 ## What's on the page
 
 - **The calendar.** Two players face each other, one month per page. Each circle is a day, darker the more was
-  done. Hover or tap a day to see the numbers for both players; click it to keep them showing. The score for each
+  done. Hover or tap a day to see the numbers for both players; click it to keep them showing. A line under the
+  calendar then offers **Details**: the public repositories each committed to that day, and how much went to private
+  ones. It stays open or closed the way it was last left on that device. The score for each
   week sits between the two, and ‹ › turn the page. A month that's over shows its winner, the top score of all the players,
-  kept the way picked in **Score by**: the month's score underlined in their color, with a 🏆. (The bot's monthly
+  kept the way picked in **Score by**: the month's score underlined in their color, with a crown. (The bot's monthly
   post always counts contributions.)
 - **The tabs** at the top of each side show the player's current streak and how much they've done today. A
   streak shows **at risk** in red when nothing's in yet today and the day is nearly over (the last 6 hours before
@@ -79,7 +81,8 @@ Anyone in the chat can use any of these:
 | `/players` | Who's playing in this chat, with a link to them on the calendar page |
 | `/timezone [zone]` | The chat's time zone, or change it, such as `/timezone Europe/Berlin`. New chats start on `TIME_ZONE` in `js/config.js` |
 | `/site` | The calendar page with this chat's players |
-| `/today` | Who has what in today |
+| `/private [off]` | Show the names of your private repositories in this chat, and only this one (see below), or stop |
+| `/today` | Who has what in today, and which repositories it went to |
 | `/week` | This week so far, Monday to today, and who leads |
 | `/month` | This month so far, with each player's active days |
 | `/streaks` | Everyone's streak with freezes, their best in the past year, and GitHub's streak |
@@ -87,6 +90,23 @@ Anyone in the chat can use any of these:
 | `/lastweek` | How last week ended |
 | `/lastmonth` | Last month's champion |
 | `/help` | What the bot does |
+
+### Matches
+
+Anyone who has joined with `/iam` can challenge other players to a match: a race over the days they pick, by
+contributions.
+
+| Command | Answer |
+| --- | --- |
+| `/vs <player> [length] [start] [for stake]` | Challenge one or more players, by GitHub or Telegram username: `/vs ben 2w tomorrow for loser buys coffee`. The length is in days, weeks or months (`5d`, `2w`, `1m` for 30 days), 1 week if left out, up to 92 days. It starts `today`, `tomorrow` (the default) or next `monday` |
+| `/accept [match]` | Join a match you've been challenged to. The number is needed only when several are waiting on you |
+| `/decline [match]` | Turn one down, which calls it off |
+| `/matches` | The chat's matches: who's waiting to accept, and the standings of those going |
+| `/cancel <match>` | Call off a match you started |
+
+Everyone challenged has to `/accept` within a day, or the match is off. Players need a Telegram username in the chat
+(from `/iam`, or `/addplayer <github> @telegram`) to be challenged, so they can accept. A chat can have up to 5 matches
+waiting or going at once.
 
 The bot checks that GitHub has the user before adding them. A chat can have up to 15 players (`MAX_PLAYERS` in
 [`bot/commands.mjs`](bot/commands.mjs)). When the bot is taken out of a group, it forgets that group.
@@ -96,11 +116,13 @@ The bot checks that GitHub has the user before adding them. A chat can have up t
 In each chat with players, on that chat's clock:
 
 - **9am:** yesterday's scoreboard, the streaks going, and any streak that froze or ended. On Mondays, also who won
-  last week (Monday to Sunday, as on the calendar), and on the 1st, last month's champion 🏆, by contributions.
+  last week (Monday to Sunday, as on the calendar), and on the 1st, last month's champion, by contributions.
 - **6pm:** a reminder naming anyone with nothing in yet and the streak they'd lose (when the site starts showing
   **at risk**). If everyone's in, it stays quiet.
-- **11pm:** the day's end: everyone's count, who took the day, and a last call for anyone still on nothing. The
-  9am scoreboard still has the final numbers.
+- **11pm:** the day's end: everyone's count and which repositories it went to, who took the day, and a last call for
+  anyone still on nothing. The 9am scoreboard still has the final numbers.
+- **Matches:** at 9am, a line in the scoreboard for each match going, and the result of any that ended the day
+  before, with its stake. A match not everyone accepted within a day is called off, between 8am and 11pm.
 - **As it happens** (8am to 11pm): a frozen streak thawing, streak milestones (7, 14, 30, 50, 100 days and on), a new
   best day, and someone taking the lead for the week.
 
@@ -131,6 +153,43 @@ time zone and record of what was posted in an [Upstash](https://upstash.com) Red
    (its REST token) and `TELEGRAM_BOT_TOKEN`. Without the variable the job is skipped, so a copy of the repo never
    sends anything.
 7. Add the bot to a group. It says hello there, and people join with `/iam`.
+
+### Private repositories
+
+GitHub never shows anyone the names of someone's private repositories, so by default the bot says only how much went
+to them ("6 private"). A player can let one chat at a time see the names, with `/private` in that chat:
+
+1. The bot answers with a link for them alone, good for 30 minutes.
+2. They sign in on GitHub through the bot's GitHub App, as the player they joined as. Anyone else's account stops there:
+   a Telegram username isn't proof of who someone is, a GitHub sign-in is.
+3. The first time, they install the app on their account, picking the repositories it may read. It can only read.
+4. A page names the chat and asks them to confirm. Only then does that chat, and no other, see the names, in `/today`
+   and the day's end.
+
+`/private off` in the chat takes it back there. Uninstalling the app on GitHub (Settings > Applications) stops it in
+every chat at once. Taking the player or the bot out of a chat forgets it there. The calendar page never shows a
+private repository's name.
+
+To set it up, once, make a GitHub App for the bot:
+
+1. On GitHub, under Settings > Developer settings > GitHub Apps, choose **New GitHub App**:
+   - **GitHub App name**: anything not taken, such as "Contribution calendar for <your group>". Players see it.
+   - **Homepage URL**: the site, `https://<the-site>.vercel.app`.
+   - **Callback URL**: `https://<the-site>.vercel.app/api/github`, and tick **Request user authorization (OAuth)
+     during installation**.
+   - **Webhook**: untick **Active**.
+   - **Repository permissions**: **Contents**, read-only. (**Metadata**, read-only, comes with it.) Nothing else.
+   - **Where can this GitHub App be installed?**: **Any account**, so every player can install it.
+2. On the app's page, note the **App ID** and **Client ID**, and its name in its public link,
+   `github.com/apps/<name>`. Generate a **client secret**, and a **private key**, which downloads as a `.pem` file.
+3. On the Vercel project, under Settings > Environment Variables, add `GH_APP_ID`, `GH_APP_SLUG` (the name from the
+   link), `GH_APP_CLIENT_ID`, `GH_APP_CLIENT_SECRET` and `GH_APP_PRIVATE_KEY` (the whole `.pem` file, as it is), then
+   redeploy.
+4. For the day's end, in the GitHub repo under Settings > Secrets and variables > Actions, add the variable `GH_APP_ID`
+   and the secret `GH_APP_PRIVATE_KEY`. (GitHub doesn't allow names starting with `GITHUB_` there, hence `GH_`.)
+5. Run `node bot/setup.mjs` again (step 5 above), so `/private` shows in the command menu.
+
+Without these, `/private` says it isn't set up, and nothing private is ever shown.
 
 To try it, go to the Actions tab and choose **Telegram bot** > Run workflow. It runs the hourly job now, sending
 only what's due, or it sends the reminder, the day's end, the morning scoreboard, last week's result or last month's
@@ -168,13 +227,20 @@ To show a **Telegram group** link beside the players on the page, put the group'
 | `js/icons.js` | The badges' line icons |
 | `js/board.js` | The standings: everyone ranked by week, month or year |
 | `js/history.js` | Past years for the standings, loaded when asked for and kept in the browser |
+| `js/day.js` | The selected day's Details line under the calendar |
+| `js/repos.js` | A day's repositories, loaded when the Details are opened |
 | `bot/game.mjs` | The Telegram bot's numbers and messages |
 | `bot/hourly.mjs` | What the bot sends when, run every hour by `.github/workflows/telegram.yml` |
 | `bot/commands.mjs` | The bot's answers to /iam, /addplayer, /today and the rest |
+| `bot/matches.mjs` | The match commands: /vs, /accept, /decline, /matches and /cancel |
 | `bot/store.mjs` | Each chat's players, time zone and what the bot has posted there, in the database |
 | `bot/setup.mjs` | Points the bot at the deployed site, once |
 | `bot/telegram.mjs` | Talking to Telegram |
+| `bot/private.mjs` | /private: private repositories' names, in the chats each player allows |
+| `bot/githubapp.mjs` | The GitHub App: reading private commits, and checking who someone is on GitHub |
 | `api/telegram.js` | The Vercel function Telegram sends messages to |
+| `api/repos.js` | A player's public repositories for a day, for the calendar's day details |
+| `api/github.js` | Where GitHub sends a player back to after signing in for /private, to confirm |
 | `test/` | Tests for the streak rule and the bot's messages and commands, run with `npm test` |
 | `package.json` | Says the JavaScript is modules, for Node and Vercel, and how to run the tests; there's nothing to install |
 
@@ -193,3 +259,6 @@ too. Past years, for the standings, always come from there. Worth knowing:
 - The data reaches back about a year, so the calendar goes back to the same month last year.
 - Each visitor asks for each player every 2 minutes while the page is on screen (none from a tab in the
   background), and Vercel answers most of those from its minute-old copy, so GitHub is asked rarely.
+- The repositories come from the activity on each player's profile ([`api/repos.js`](api/repos.js)): the public ones
+  they committed to, with how many commits, and how many contributions went to private ones. Commits count once
+  they're on a repository's main branch, so work on a fork shows when it's merged.

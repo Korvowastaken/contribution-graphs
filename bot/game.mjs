@@ -3,7 +3,8 @@
 // A player here is { name, tg, days }: their GitHub username, their Telegram username (or null) and their past year.
 
 import { TIME_ZONE } from "../js/config.js";
-import { fetchContributions } from "./github.mjs";
+import { fetchContributions, fetchActivity } from "./github.mjs";
+import { reposLines } from "../js/repos.js";
 import { freezeStreak, THAW, THAW_DAYS } from "../js/streak.js";
 import { shift, weekOf, githubDayStarts } from "../js/dates.js";
 
@@ -18,6 +19,21 @@ export function now(timeZone = TIME_ZONE, at = new Date()) {
   }).formatToParts(at).map(x => [x.type, x.value]));
   return { today: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
 }
+
+// The day's public repositories for each player with something in (bot/github.mjs), as player.repos, for /today and
+// the day's end. Anyone whose activity can't be read within ms just goes without.
+export function withRepos(players, date, ms = 10e3) {
+  return Promise.all(players.map(async p => {
+    if (!count(p, date)) return p;
+    try { return { ...p, repos: (await fetchActivity(p.name, date, date, { signal: AbortSignal.timeout(ms) })) ?? undefined }; }
+    catch (e) { console.error(`${p.name}'s repositories: ${e.message}`); return p; }
+  }));
+}
+// "  (routing-tenx 5, 6 private)" after a player's count, when their repositories for the day are known
+const where = p => {
+  const lines = p.repos ? reposLines(p.name, p.repos, " ") : [];
+  return lines.length ? `  (${html(lines.join(", "))})` : "";
+};
 
 // One GitHub user's past year, from their contribution calendar on GitHub like the site's (bot/github.mjs):
 // Map(date → count). Null for a user GitHub doesn't have; throws when the data can't be reached.
@@ -72,13 +88,13 @@ function stake(p, today, lastCall) {
   if (s.frozen && s.current >= WORTH) {
     const more = s.frozen.need - s.frozen.have;
     if (!c) return lastCall ? `${who}: under an hour left, or your frozen ${s.current}-day streak breaks`
-      : `${who}: nothing yet, and your ${s.current}-day streak is frozen ❄: missing today breaks it (${more} more to thaw)`;
-    return `${who}: ${more} more ${thawBy(s.frozen, today)} to thaw your ${s.current}-day streak ❄`;
+      : `${who}: nothing yet, and your ${s.current}-day streak is frozen: missing today breaks it (${more} more to thaw)`;
+    return `${who}: ${more} more ${thawBy(s.frozen, today)} to thaw your frozen ${s.current}-day streak`;
   }
   if (c) return null;
   if (s.current < WORTH) return lastCall ? `${who}: under an hour left to get one in` : `${who}: nothing yet today`;
-  if (s.canFreeze) return lastCall ? `${who}: under an hour left, or your ${s.current}-day streak freezes ❄`
-    : `${who}: nothing yet. Miss today and your ${s.current}-day streak freezes ❄`;
+  if (s.canFreeze) return lastCall ? `${who}: under an hour left, or your ${s.current}-day streak freezes`
+    : `${who}: nothing yet. Miss today and your ${s.current}-day streak freezes`;
   return lastCall ? `${who}: under an hour left to keep your ${s.current}-day streak (this week's freeze is used)`
     : `${who}: nothing yet, your ${s.current}-day streak ends at midnight (this week's freeze is used)`;
 }
@@ -100,7 +116,7 @@ export function dayEnd(players, today) {
   const rows = ranked(players.filter(p => p.days.has(today)).map(p => ({ p, n: count(p, today) })), "n");
   if (!rows.length) return null;
   const [first, second] = rows;
-  const lines = [`<b>Day's end</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n}`)];
+  const lines = [`<b>Day's end</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n}${where(r.p)}`)];
   if (second && first.n && first.n !== second.n) lines.push("", `${b(first.p.name)} takes the day.`);
   const calls = rows.map(({ p }) => stake(p, today, true)).filter(Boolean);
   if (calls.length) lines.push("", ...calls);
@@ -113,7 +129,7 @@ export function morning(players, today) {
   const rows = ranked(players.map(p => ({ name: p.name, n: count(p, y), s: ice(p, today) })), "n");
   const lines = [`<b>Yesterday</b>, ${show(y)}`, ...rows.map(r => `${html(r.name)}  ${r.n}`)];
   const going = rows.filter(r => r.s.current).sort((a, c) => c.s.current - a.s.current);
-  if (going.length) lines.push("", `Streaks: ${going.map(r => `${html(r.name)} ${r.s.current}${r.s.frozen ? " ❄" : ""}`).join(" · ")}`);
+  if (going.length) lines.push("", `Streaks: ${going.map(r => `${html(r.name)} ${r.s.current}${r.s.frozen ? " (frozen)" : ""}`).join(" · ")}`);
   // What yesterday did to each streak: froze it, or ended it, by a miss with this week's freeze used, or by a freeze
   // melting (another miss, or the thaw falling short). Told from the freezes themselves, not from the streak getting
   // shorter: a melted freeze's thaw days start a new streak that can be as long as the old one.
@@ -123,7 +139,7 @@ export function morning(players, today) {
     const missed = !before.frozen && !count(p, y) && !now.frozen && p.days.has(y);
     if (now.frozen?.day === y && now.current >= WORTH) {
       const more = now.frozen.need - now.frozen.have;
-      lines.push(`${b(p.name)}'s ${now.current}-day streak froze ❄. ${more} more contribution${more === 1 ? "" : "s"} ${thawBy(now.frozen, today)} thaws it.`);
+      lines.push(`${b(p.name)}'s ${now.current}-day streak froze. ${more} more contribution${more === 1 ? "" : "s"} ${thawBy(now.frozen, today)} thaws it.`);
     } else if ((melted || missed) && before.current >= WORTH) lines.push(`${b(p.name)}'s ${before.current}-day streak ended.`);
   }
   return lines.join("\n");
@@ -157,7 +173,7 @@ export function monthResult(players, today) {
   const verdict = standing(rows, {
     none: `Nobody contributed in ${name}.`,
     tie: n => `${name} ends in a tie, ${n} each.`,
-    ahead: (who, n, next) => `🏆 ${who} is ${name}'s champion${next !== undefined ? `, ${n} to ${next}` : ""}.`,
+    ahead: (who, n, next) => `${who} is ${name}'s champion${next !== undefined ? `, ${n} to ${next}` : ""}.`,
   });
   return [`<b>${name}</b>, the month's result`, verdict, "", ...monthLines(rows)].join("\n");
 }
@@ -194,7 +210,7 @@ export function moments(players, today) {
     // thaw jumped over (it can add two days at once).
     for (const t of ice(p, today).thaws)
       if (t.on >= dayBefore(today) && t.from >= WORTH) {
-        say(`thaw:${p.name}:${t.day}`, `${b(p.name)} thawed their streak ❄, back to ${t.to} days`);
+        say(`thaw:${p.name}:${t.day}`, `${b(p.name)} thawed their streak, back to ${t.to} days`);
         hit(p, t.from, t.to, t.on);
       }
     if (!c) continue;
@@ -223,8 +239,8 @@ export const passed = (now, before, players, today) => {
 // /today: what everyone has in so far
 export function todayBoard(players, today, timeZone = TIME_ZONE) {
   if (!players.some(p => p.days.has(today))) return `<b>Today</b>, ${show(today)}\nGitHub shows today from ${githubDayStarts(timeZone, "en-US")}.`;
-  const rows = ranked(players.map(p => ({ name: p.name, n: count(p, today) })), "n");
-  return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => r.n ? `${html(r.name)}  ${r.n}` : `${html(r.name)}  nothing yet`)].join("\n");
+  const rows = ranked(players.map(p => ({ p, n: count(p, today) })), "n");
+  return [`<b>Today so far</b>, ${show(today)}`, ...rows.map(r => `${html(r.p.name)}  ${r.n ? `${r.n}${where(r.p)}` : "nothing yet"}`)].join("\n");
 }
 
 // /week: this week so far, Monday to today
@@ -235,12 +251,82 @@ export function weekBoard(players, today) {
     ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}`), "", standing(rows, SO_FAR)].join("\n");
 }
 
+// Matches (/vs in commands.mjs): players racing over days they chose, by contributions. A match is
+//   { id, by, players: [GitHub names, the one who started it first], accepted: [names], start, end (both included),
+//     stake: what's riding on it or null, asked: when it was started (ms), on: whether everyone accepted }
+// It's called off if not everyone accepts within a day.
+export const ACCEPT_MS = 24 * 3600e3;
+const short = d => show(d, { weekday: "short", month: "short", day: "numeric" });
+const daysIn = m => Math.round((Date.parse(m.end) - Date.parse(m.start)) / 864e5) + 1;
+// "2 weeks", "10 days"
+export const lengthOf = n => (n % 7 ? plural(n, "day") : plural(n / 7, "week"));
+const same = (x, y) => x.toLowerCase() === y.toLowerCase();
+export const matchName = m => `Match #${m.id}${m.stake ? `, for ${html(m.stake)}` : ""}`;
+const vsLine = m => m.players.map(html).join(" vs ");
+
+// The standings through the given day (or the match's last, if that's sooner): [{ name, n, days }], best first. A
+// player taken out of the chat since keeps a place, on what the match already has of them.
+export function matchRows(m, players, through) {
+  const last = through < m.end ? through : m.end;
+  return ranked(m.players.map(name => {
+    const p = players.find(q => same(q.name, name)) ?? { name, days: new Map() };
+    const live = last >= m.start;
+    return { name, n: live ? total(p, m.start, last) : 0, days: live ? activeDays(p, m.start, last) : 0 };
+  }), "n");
+}
+
+// /matches: one match as it stands today
+export function matchBoard(m, players, today) {
+  const head = [`<b>${matchName(m)}</b>`, `${vsLine(m)}: ${lengthOf(daysIn(m))}, ${short(m.start)} to ${short(m.end)}`];
+  if (!m.on) return [...head, `Waiting for ${m.players.filter(n => !m.accepted.includes(n)).map(html).join(" and ")} to /accept ${m.id}`].join("\n");
+  if (today < m.start) return [...head, `Starts ${m.start === shift(today, 1) ? "tomorrow" : short(m.start)}`].join("\n");
+  const rows = matchRows(m, players, today);
+  const day = Math.min(daysIn({ start: m.start, end: today }), daysIn(m));
+  return [...head, `Day ${day} of ${daysIn(m)}`, ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`),
+    "", standing(rows, { none: "Nothing in yet.", tie: n => `Level at the top, ${n} each.`, ahead: (who, n, next) => `${who} leads${next !== undefined ? ` by ${n - next}` : ""}.` })].join("\n");
+}
+
+// The day after a match's last: who won, and what was riding on it
+export function matchResult(m, players) {
+  const rows = matchRows(m, players, m.end);
+  const verdict = standing(rows, {
+    none: "Nobody contributed, so nobody wins.",
+    tie: n => `It ends in a tie, ${n} each.`,
+    ahead: (who, n, next) => `${who} wins, ${n} to ${next}.`,
+  });
+  return [`<b>${matchName(m)}</b> is over`, `${vsLine(m)}, ${short(m.start)} to ${short(m.end)}`, verdict, "",
+    ...rows.map((r, i) => `${i + 1}. ${html(r.name)}  ${r.n}  (${plural(r.days, "active day")})`)].join("\n");
+}
+
+export const calledOff = m =>
+  `${matchName(m)} is off: ${m.players.filter(n => !m.accepted.includes(n)).map(b).join(" and ")} didn't accept in time.`;
+
+// What the hourly job does with a chat's matches: matches nobody accepted in time are called off whenever it runs;
+// in the morning, a match that ended yesterday gets its result, and the morning post gets a line for each match
+// starting today or going on. Returns the messages to post, those lines, and the ids of the matches that are done.
+export function matchNews(list, players, today, { morning = false, at = Date.now() } = {}) {
+  const posts = [], lines = [], done = [];
+  const y = dayBefore(today);
+  for (const m of list) {
+    if (!m.on) {
+      if (at - m.asked > ACCEPT_MS) { posts.push(calledOff(m)); done.push(m.id); }
+      continue;
+    }
+    if (!morning) continue;
+    if (m.end < today) { posts.push(matchResult(m, players)); done.push(m.id); }
+    else if (m.start === today) lines.push(`${matchName(m)} starts today: ${vsLine(m)}, ${lengthOf(daysIn(m))}`);
+    else if (m.start < today)
+      lines.push(`${matchName(m)}, after day ${daysIn({ start: m.start, end: y })} of ${daysIn(m)}: ${matchRows(m, players, y).map(r => `${html(r.name)} ${r.n}`).join(" · ")}`);
+  }
+  return { posts, lines, done };
+}
+
 // /streaks: everyone's streak with freezes (and where a frozen one stands), their best in the past year, and GitHub's
 // own streak beside it
 export function streakBoard(players, today) {
   const rows = players.map(p => ({ name: p.name, s: ice(p, today), gh: strict(p, today) })).sort((a, c) => c.s.current - a.s.current);
   return [`<b>Streaks</b>`, ...rows.map(({ name, s, gh }) => {
-    const frozen = s.frozen ? ` ❄ ${s.frozen.have} of ${s.frozen.need} to thaw ${thawBy(s.frozen, today)}` : "";
+    const frozen = s.frozen ? `, frozen: ${s.frozen.have} of ${s.frozen.need} to thaw ${thawBy(s.frozen, today)}` : "";
     return `${html(name)}  ${plural(s.current, "day")}${frozen}  (best ${s.longest}, GitHub's ${gh})`;
   }), "", `<i>Miss a day and a streak freezes instead of breaking; ${THAW} contributions over the next ${THAW_DAYS} days thaws it. One freeze a week.</i>`].join("\n");
 }

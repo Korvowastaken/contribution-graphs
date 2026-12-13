@@ -1,6 +1,7 @@
 # The Telegram bot's hourly run (bot/hourly.mjs), for every chat that has players. It only runs in a repo where the
 # UPSTASH_REDIS_REST_URL variable and the TELEGRAM_BOT_TOKEN and UPSTASH_REDIS_REST_TOKEN secrets are set
-# (Settings > Secrets and variables > Actions); elsewhere the job is skipped.
+# (Settings > Secrets and variables > Actions); elsewhere the job is skipped. With the GitHub App's GH_APP_ID
+# variable and GH_APP_PRIVATE_KEY secret too, the day's end names private repositories in the chats that allowed it.
 name: Telegram bot
 
 on:
@@ -42,6 +43,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           UPSTASH_REDIS_REST_URL: ${{ vars.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          GH_APP_ID: ${{ vars.GH_APP_ID }}
+          GH_APP_PRIVATE_KEY: ${{ secrets.GH_APP_PRIVATE_KEY }}
       # GitHub switches off scheduled workflows in a repo with no commits for 60 days. Re-enabling this one on every
       # run counts as activity, so the bot keeps going for as long as it's used.
       - name: Keep the schedule on

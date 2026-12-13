@@ -7,6 +7,7 @@ import { $, fmt, iso, localToday } from "./util.js";
 import { githubDayStarts } from "./dates.js";
 import { ICONS } from "./icons.js";
 import { initMenu, CARET } from "./menu.js";
+import { showDay, initDay } from "./day.js";
 
 // The contribution calendar: one month per page, two players side by side. Each day is a circle shaded by its points
 // (see points in stats.js), each week row carries its score between the two, and each player's calendar tab
@@ -252,7 +253,8 @@ export function goToMonth(to) {
   }, TURN_MS);
 }
 
-// The selected day, as a date: both players' circles for it are ringed and keep their details showing
+// The selected day, as a date: both players' circles for it are ringed and keep their details showing, and the line
+// under the calendar offers more about it (day.js)
 let selected = null;
 function showSelected() {
   $("cal").querySelectorAll(".cal-dot[data-date]").forEach(d => {
@@ -260,11 +262,13 @@ function showSelected() {
     d.classList.toggle("selected", on);
     d.setAttribute("aria-pressed", on);
   });
+  showDay(selected);
 }
 const select = date => { selected = date; showSelected(); };
 
 export function initCalendar(onChange) {
   changed = onChange;
+  initDay();
   const cal = $("cal");
   // Hovering or tabbing to a day shows its details on both sides: the same date in the other player's column too
   const pair = (e, on) => {
@@ -279,7 +283,7 @@ export function initCalendar(onChange) {
   // Clicking a day selects it, clicking it again lets go; so does clicking anywhere else, or Esc. Turning the page,
   // changing the score or the players isn't letting go: the day is still selected when its month is back on show.
   document.addEventListener("click", e => {
-    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .menu, .board-list button, .board-period")) select(null);
+    if (selected && !e.target.closest(".cal-dot[data-date], .cal-nav, .menu, .board-list button, .board-period, .day")) select(null);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) select(null); });
   cal.addEventListener("click", e => {

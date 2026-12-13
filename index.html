@@ -66,6 +66,10 @@
   <p class="update" id="update" role="status" hidden>A new version of this page is up. <button type="button" id="update-btn">Reload</button></p>
 
   <section class="cal" id="cal" aria-label="Contribution calendar"></section>
+  <div class="day" id="day" hidden>
+    <button type="button" class="day-btn" id="day-btn" aria-expanded="false" aria-controls="day-panel"><span id="day-date"></span> · Details<svg class="caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="day-panel" id="day-panel" aria-live="polite" hidden></div>
+  </div>
 
   <p class="key">
     <span>Darker = more done that day</span>
