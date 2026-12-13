@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCalendar } from "../bot/github.mjs";
+import { parseCalendar, parseActivity } from "../bot/github.mjs";
 
 // A calendar page shaped like GitHub's: a <td> per day, its count in a <tool-tip> elsewhere on the page, days in
 // week columns rather than date order
@@ -30,4 +30,33 @@ test("refuses a page that isn't a contribution calendar", () => {
   assert.throws(() => parseCalendar("<html><body>Not found</body></html>"), /calendar/);
   // A tooltip saying something else means GitHub changed the page: better to fall back than to read it as 0
   assert.throws(() => parseCalendar(page(Array(365).fill(1)).replace("1 contribution on", "One thing on")), /read/);
+});
+
+// A profile's activity shaped like GitHub's: per month, a link to each repository and one to its commits, then the
+// line for private work
+const repo = (name, n) => `<li><a data-hovercard-type="repository" href="/${name}" class="Link">${name}</a>
+  <a data-hydro-click="{}" href="/${name}/commits?author=ana&amp;since=2026-12-01&amp;until=2026-12-14" class="Link f6">${n} commit${n === 1 ? "" : "s"}</a></li>`;
+const activity = (...months) => `<div class="js-contribution-activity">${months.join("")}</div>`;
+const hidden = n => `<span class="f4 lh-condensed m-0 color-fg-muted">
+            ${n}
+            contribution${n === 1 ? "" : "s"}
+            in private repositories
+          </span>`;
+
+test("reads the repositories committed to, most commits first, and the private contributions", () => {
+  assert.deepEqual(parseActivity(activity(repo("ana/site", 3), repo("ana/big-thing", 1234), hidden(159))), {
+    repos: [{ name: "ana/big-thing", commits: 1234 }, { name: "ana/site", commits: 3 }],
+    private: 159,
+  });
+  // A span over two months lists them apart: each repository's commits, and the private work, add up
+  assert.deepEqual(parseActivity(activity(repo("ana/site", 1), hidden(1), repo("ana/site", 2), repo("org/tool", 2), hidden(4))), {
+    repos: [{ name: "ana/site", commits: 3 }, { name: "org/tool", commits: 2 }],
+    private: 5,
+  });
+});
+
+test("a day with nothing public is empty, and a page that isn't the activity is refused", () => {
+  assert.deepEqual(parseActivity(activity(hidden(6))), { repos: [], private: 6 });
+  assert.deepEqual(parseActivity(activity()), { repos: [], private: 0 });
+  assert.throws(() => parseActivity("<html><body>Not found</body></html>"), /activity/);
 });

@@ -4,6 +4,8 @@
 //
 // If GitHub's page can't be read (it's down, or it has changed shape), the numbers come from
 // github-contributions-api.jogruber.de instead: the same calendar, but kept for up to an hour, so they can lag.
+//
+// Also which repositories a player committed to, from the activity under the calendar on their profile (fetchActivity).
 
 import { contributionsUrl } from "../js/config.js";
 
@@ -45,4 +47,37 @@ export async function fetchContributions(name, { signal } = {}) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return { contributions: (await r.json()).contributions, source: "service" };
   }
+}
+
+// The activity a profile shows for a span of days (GitHub's days, in UTC), as the profile page loads it
+const activityUrl = (name, from, to) => {
+  const user = encodeURIComponent(name);
+  return `https://github.com/${user}?action=show&controller=profiles&tab=contributions&user_id=${user}&from=${from}&to=${to}`;
+};
+const number = s => +s.replace(/,/g, "");
+
+// What the activity says: the public repositories committed to, with how many commits each, most first, and how many
+// contributions went to private ones (GitHub never names those). Each repository is a link to its commits by the
+// player, "/owner/repo/commits?author=…", reading "97 commits"; private work is one line, "159 contributions in
+// private repositories". A span over a month's end lists each month apart, so they're added up.
+export function parseActivity(html) {
+  if (!html.includes("js-contribution-activity")) throw new Error("Can't find the contribution activity");
+  const repos = new Map();
+  for (const [, name, n] of html.matchAll(/href="\/([\w.-]+\/[\w.-]+)\/commits\?author=[^"]*"[^>]*>\s*([\d,]+) commits?\s*<\/a>/g))
+    repos.set(name, (repos.get(name) ?? 0) + number(n));
+  let hidden = 0;
+  for (const [, n] of html.matchAll(/([\d,]+)\s+contributions?\s+in\s+private\s+repositor/g)) hidden += number(n);
+  return {
+    repos: [...repos].map(([name, commits]) => ({ name, commits })).sort((a, b) => b.commits - a.commits || (a.name < b.name ? -1 : 1)),
+    private: hidden,
+  };
+}
+
+// { repos: [{ name, commits }], private } from a player's profile, for the days from and to (both included), or null
+// for a user GitHub doesn't have. Throws when GitHub doesn't answer or the page isn't what it was.
+export async function fetchActivity(name, from, to = from, { signal } = {}) {
+  const r = await fetch(activityUrl(name, from, to), { signal, headers: { "user-agent": "contribution-graphs", "x-requested-with": "XMLHttpRequest" } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`GitHub: HTTP ${r.status}`);
+  return parseActivity(await r.text());
 }
